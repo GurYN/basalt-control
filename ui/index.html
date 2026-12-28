@@ -129,6 +129,8 @@ var LANG = localStorage.getItem('bc-lang') || ((navigator.language || '').toLowe
 var LOCALE = LANG === 'fr' ? 'fr-FR' : 'en-GB';
 document.documentElement.lang = LANG;
 var FR = {
+  '"{name}" holds several models: which ones to test? Each is a column; Basalt switches from one to the next without restarting.': '« {name} » contient plusieurs modèles : lesquels tester ? Chacun fait une colonne ; Basalt passe de l\'un au suivant sans redémarrer.',
+  '{n} models': '{n} modèles',
   'Turned off: running code written by a model is allowed only by "allow_code_tests": true in config.json on the machine (then restart). Without it, code benchmarks measure speed only; tool-call checks still work.': 'Désactivé : l\'exécution du code écrit par un modèle n\'est permise que par "allow_code_tests": true dans config.json sur la machine (puis redémarrage). Sans cela, les bancs de code ne mesurent que la vitesse ; les vérifications d\'appels d\'outils fonctionnent toujours.',
   'Off ("allow_converter_args" in config.json)': 'Désactivé ("allow_converter_args" dans config.json)',
   'Free arguments for the converter are allowed only by "allow_converter_args": true in config.json on the machine (then restart).': 'Les arguments libres du convertisseur ne sont permis que par "allow_converter_args": true dans config.json sur la machine (puis redémarrage).',
@@ -740,7 +742,7 @@ function viewBench(m) {
   var histCard = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Past benchmarks') })), histBody = h('div');
   setup.appendChild(setupBody); resCard.appendChild(resBody); detCard.appendChild(detBody); histCard.appendChild(histBody);
   add(m, [setup, resCard, detCard, histCard]);
-  var pick = {}, tsel = {}, ssel = {}, open = {}, full = null, shown = null, lastDrawn = '', lastHist = '', wasBusy = false, runTests, custom, goBtn, limit, suiteBox = h('div');
+  var pick = {}, msel = {}, tsel = {}, ssel = {}, open = {}, full = null, shown = null, lastDrawn = '', lastHist = '', wasBusy = false, runTests, custom, goBtn, limit, suiteBox = h('div');
 
   // Public benchmarks: fetched once from Hugging Face, then run like the other requests.
   function drawSuites(suites) {
@@ -759,11 +761,27 @@ function viewBench(m) {
   function drawSetup(profiles, tasks, suites, codeAllowed) {
     clear(setupBody);
     tasks.forEach(function (t) { tsel[t.id] = true; });
-    var pl = h('div', { class: 'row' });
+    var pl = h('div', { class: 'row' }), sub = h('div');
+    // A profile with several models: once ticked, it asks which of its models to measure (one column each).
+    function nameOf(m) { return (m.alias || '').trim() || String(m.model).split(/[\\/]/).pop(); }
+    function drawSub() {
+      clear(sub);
+      profiles.filter(function (p) { return pick[p.id] && p.models.length > 1; }).forEach(function (p) {
+        var line = h('div', { style: 'margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px' },
+          h('div', { class: 'dim', style: 'margin-bottom:6px', text: t('"{name}" holds several models: which ones to test? Each is a column; Basalt switches from one to the next without restarting.', { name: p.name }) }));
+        p.models.forEach(function (m) {
+          var n = nameOf(m), c = h('input', { type: 'checkbox', checked: !!msel[p.id][n], onchange: function () { msel[p.id][n] = c.checked; } });
+          line.appendChild(h('label', { style: 'display:inline-flex;align-items:center;gap:6px;margin-right:14px' }, c, h('span', { class: 'mono', text: n })));
+        });
+        sub.appendChild(line);
+      });
+    }
     profiles.forEach(function (p) {
-      var c = h('input', { type: 'checkbox', onchange: function () { pick[p.id] = c.checked; } });
+      if (p.models.length > 1 && !msel[p.id]) { msel[p.id] = {}; msel[p.id][nameOf(p.models[0])] = true; }
+      var c = h('input', { type: 'checkbox', onchange: function () { pick[p.id] = c.checked; drawSub(); } });
       // Not a .row: side by side, the rule that spaces stacked rows would push every label but the first down.
-      pl.appendChild(h('label', { style: 'display:inline-flex;align-items:center;gap:6px;margin-right:14px' }, c, h('span', { text: p.name })));
+      pl.appendChild(h('label', { style: 'display:inline-flex;align-items:center;gap:6px;margin-right:14px' }, c, h('span', { text: p.name }),
+        p.models.length > 1 ? h('span', { class: 'pill', style: 'font-size:11.5px;padding:1px 8px', text: t('{n} models', { n: p.models.length }) }) : null));
     });
     var tl = h('div');
     tasks.forEach(function (task) {
@@ -778,9 +796,11 @@ function viewBench(m) {
       var ids = profiles.filter(function (p) { return pick[p.id]; }).map(function (p) { return p.id; });
       var tids = tasks.filter(function (t) { return tsel[t.id]; }).map(function (t) { return t.id; });
       var sids = Object.keys(ssel).filter(function (k) { return ssel[k]; });
-      run(api('POST', '/bench', { profile_ids: ids, task_ids: tids, custom_prompt: custom.value, run_tests: runTests.checked, suites: sids, limit: parseInt(limit.value, 10) || null }), t('Benchmark started')).then(function () { shown = null; poll(); }, function () {});
+      var models = {};
+      ids.forEach(function (id) { if (msel[id]) models[id] = Object.keys(msel[id]).filter(function (n) { return msel[id][n]; }); });
+      run(api('POST', '/bench', { profile_ids: ids, models: models, task_ids: tids, custom_prompt: custom.value, run_tests: runTests.checked, suites: sids, limit: parseInt(limit.value, 10) || null }), t('Benchmark started')).then(function () { shown = null; poll(); }, function () {});
     } });
-    add(setupBody, [h('div', { class: 'dim', style: 'margin-bottom:6px', text: t('Profiles to compare (loaded one after the other)') }), pl,
+    add(setupBody, [h('div', { class: 'dim', style: 'margin-bottom:6px', text: t('Profiles to compare (loaded one after the other)') }), pl, sub,
       h('div', { class: 'dim', style: 'margin:12px 0 2px', text: t('Requests are sent at temperature 0 to limit randomness (two runs may still differ slightly)') }), tl,
       h('div', { style: 'margin-top:10px' }, custom),
       h('div', { class: 'dim', style: 'margin:12px 0 2px', text: t('Public benchmarks. EvalPlus (Python code): a problem passes when the code passes all its tests. BFCL (tool calls): passes when the calls are the expected ones; nothing is executed there. Full sets take a long time: about an hour per profile for EvalPlus.') }), suiteBox,

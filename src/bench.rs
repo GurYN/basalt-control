@@ -680,7 +680,7 @@ impl Bench {
     pub fn start(
         &self,
         app: St,
-        chosen: Vec<Profile>,
+        chosen: Vec<Target>,
         all: Vec<Profile>,
         tasks: Vec<Job>,
         run_tests: bool,
@@ -966,13 +966,98 @@ async fn check(
     }
 }
 
-async fn run(app: &St, chosen: Vec<Profile>, all: Vec<Profile>, tasks: Vec<Job>, run_tests: bool) {
+/// What one column measures: a profile, and for a profile with several models the one to use.
+pub struct Target {
+    pub profile: Profile,
+    pub model: Option<String>,
+}
+
+/// The name a request gives for a model of a profile: its alias, or its file's name.
+pub fn name_of(m: &crate::supervisor::ModelEntry) -> String {
+    let alias = m.alias.trim();
+    if !alias.is_empty() {
+        return alias.to_string();
+    }
+    std::path::Path::new(m.model.trim())
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Asks the running server for one of its models and waits until it is the loaded one; the seconds it took.
+async fn switch(app: &St, model: &str) -> Result<f64, String> {
+    let t = Instant::now();
+    let loaded = |h: &Value| h["loaded"] == json!(true) && h["model"].as_str() == Some(model);
+    if health(app).await.is_some_and(|h| loaded(&h)) {
+        return Ok(0.0);
+    }
+    let asked = app
+        .http
+        .post(app.basalt_url("/v1/load"))
+        .bearer_auth(app.basalt_key())
+        .timeout(Duration::from_secs(900))
+        .json(&json!({ "model": model }))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !asked.status().is_success() {
+        let status = asked.status();
+        let text = asked.text().await.unwrap_or_default();
+        return Err(tr!(
+            "Basalt refused to load {model}: {status} {}",
+            "Basalt a refusé de charger {model}: {status} {}",
+            text.chars().take(200).collect::<String>()
+        ));
+    }
+    loop {
+        if health(app).await.is_some_and(|h| loaded(&h)) {
+            return Ok(t.elapsed().as_secs_f64());
+        }
+        if app.bench.cancelled() {
+            return Err(tr!("cancelled", "annulé"));
+        }
+        let s = app.sup.state();
+        if s.phase == Phase::Stopped {
+            return Err(s.last_exit.unwrap_or_else(|| {
+                tr!(
+                    "Basalt stopped while loading",
+                    "Basalt s'est arrêté pendant le chargement"
+                )
+            }));
+        }
+        if t.elapsed() > Duration::from_secs(900) {
+            return Err(tr!(
+                "model not loaded after 15 minutes",
+                "modèle pas chargé après 15 minutes"
+            ));
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+}
+
+async fn run(app: &St, chosen: Vec<Target>, all: Vec<Profile>, tasks: Vec<Job>, run_tests: bool) {
     let b = &app.bench;
     let before = app.sup.state();
     let previous = (before.phase != Phase::Stopped)
         .then_some(before.profile_id)
         .flatten();
-    for (ci, p) in chosen.iter().enumerate() {
+    // The model in place before the run, put back at the end when its profile is still the one running.
+    let model_before = match previous {
+        Some(_) => health(app)
+            .await
+            .and_then(|h| h["model"].as_str().map(str::to_string)),
+        None => None,
+    };
+    // The profile this run has started: the next column of the same profile only changes model.
+    let mut started: Option<String> = None;
+    for (ci, target) in chosen.iter().enumerate() {
+        let p = &Profile {
+            name: match &target.model {
+                Some(m) => format!("{} · {m}", target.profile.name),
+                None => target.profile.name.clone(),
+            },
+            ..target.profile.clone()
+        };
         if b.cancelled() {
             break;
         }
@@ -987,14 +1072,28 @@ async fn run(app: &St, chosen: Vec<Profile>, all: Vec<Profile>, tasks: Vec<Job>,
                 cells: Vec::new(),
             });
         });
-        let loaded = load(app, p).await;
-        let model = match p
-            .models
-            .first()
-            .map(|m| m.alias.trim())
-            .filter(|a| !a.is_empty())
+        let running =
+            started.as_deref() == Some(p.id.as_str()) && app.sup.state().phase == Phase::Running;
+        let mut loaded = if running {
+            Ok(0.0)
+        } else {
+            load(app, &target.profile).await
+        };
+        started = loaded.is_ok().then(|| p.id.clone());
+        // With several models, the time that counts is the one to bring this model in.
+        if let (Ok(_), Some(m)) = (&loaded, &target.model) {
+            loaded = match switch(app, m).await {
+                Ok(s) if s > 0.0 || running => Ok(s),
+                Ok(_) => loaded,
+                Err(e) => Err(e),
+            };
+        }
+        let model = match target
+            .model
+            .clone()
+            .or_else(|| p.models.first().map(name_of).filter(|a| !a.is_empty()))
         {
-            Some(a) => a.to_string(),
+            Some(a) => a,
             None => health(app)
                 .await
                 .and_then(|h| h["model"].as_str().map(str::to_string))
@@ -1065,6 +1164,17 @@ async fn run(app: &St, chosen: Vec<Profile>, all: Vec<Profile>, tasks: Vec<Job>,
             "Remise en place du profil d'avant…"
         )
     });
+    // The profile of before is the one still running (a profile with several models): nothing to put back.
+    let now_running = app.sup.state();
+    if previous.is_some()
+        && now_running.phase == Phase::Running
+        && now_running.profile_id == previous
+    {
+        if let Some(m) = model_before {
+            let _ = switch(app, &m).await;
+        }
+        return;
+    }
     stop_and_wait(app).await;
     if let Some(p) = previous.and_then(|id| all.iter().find(|p| p.id == id)) {
         let _ = app.sup.start(app, p).await;

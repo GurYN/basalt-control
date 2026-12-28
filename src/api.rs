@@ -921,6 +921,9 @@ async fn bench_get(State(app): State<St>) -> Json<Value> {
 #[derive(Deserialize)]
 struct BenchReq {
     profile_ids: Vec<String>,
+    /// For a profile with several models: the ones to measure, by the name a request gives them.
+    #[serde(default)]
+    models: HashMap<String, Vec<String>>,
     #[serde(default)]
     task_ids: Vec<String>,
     #[serde(default)]
@@ -949,12 +952,40 @@ async fn bench_start(State(app): State<St>, Json(req): Json<BenchReq>) -> R<Json
     };
     let mut chosen = Vec::new();
     for id in &req.profile_ids {
-        chosen.push(
-            all.iter()
-                .find(|p| &p.id == id)
-                .cloned()
-                .ok_or_else(|| bad(tr!("unknown profile", "profil inconnu")))?,
-        );
+        let p = all
+            .iter()
+            .find(|p| &p.id == id)
+            .cloned()
+            .ok_or_else(|| bad(tr!("unknown profile", "profil inconnu")))?;
+        if p.models.len() < 2 {
+            chosen.push(crate::bench::Target {
+                profile: p,
+                model: None,
+            });
+            continue;
+        }
+        // Several models in the profile: one column for each of those chosen.
+        let wanted = req.models.get(id).map(Vec::as_slice).unwrap_or(&[]);
+        if wanted.is_empty() {
+            return Err(bad(tr!(
+                "profile \"{}\" has several models: choose which to test",
+                "le profil « {} » contient plusieurs modèles: choisir lesquels tester",
+                p.name
+            )));
+        }
+        for name in wanted {
+            if !p.models.iter().any(|m| &crate::bench::name_of(m) == name) {
+                return Err(bad(tr!(
+                    "profile \"{}\" has no model named {name}",
+                    "le profil « {} » n'a pas de modèle nommé {name}",
+                    p.name
+                )));
+            }
+            chosen.push(crate::bench::Target {
+                profile: p.clone(),
+                model: Some(name.clone()),
+            });
+        }
     }
     if chosen.is_empty() {
         return Err(bad(tr!(

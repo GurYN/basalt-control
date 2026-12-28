@@ -2,6 +2,17 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). While the version starts with 0, any release may change how things work.
 
+## [0.1.1] - 2026-12-28
+
+### Added
+
+- Benchmark: a profile that holds several models asks which of them to test. Each chosen model is a column of its own, and Basalt switches from one to the next without restarting.
+- A screenshot of the benchmark's summary card in the READMEs.
+
+### Changed
+
+- After a benchmark run, a profile that was already running is no longer restarted: the model loaded before the run is put back.
+
 ## [0.1.0] - 2026-12-28
 
 First public version.
@@ -25,4 +36,5 @@ First public version.
 - Running code written by a model, and free arguments for the converter, are off unless `config.json` allows them.
 - Public benchmark sets are pinned by SHA-256.
 
+[0.1.1]: https://github.com/GurYN/basalt-control/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/GurYN/basalt-control/releases/tag/v0.1.0
