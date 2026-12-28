@@ -6,6 +6,10 @@ Un petit panneau de contrôle web pour [Basalt-RTX40](https://github.com/FahadAl
 
 Basalt Control est un projet indépendant : il ne fait pas partie de Basalt et n'est pas maintenu par ses auteurs.
 
+![La fiche de synthèse du banc d'essai : trois profils comparés, avec un score global et des poids réglables](docs/benchmark.fr.png)
+
+*La fiche de synthèse d'un passage du banc d'essai : trois profils comparés sur une RTX 4080 SUPER (16 Go).*
+
 ## Ce qu'il fait
 
 - **Profils** : décrire comment Basalt est lancé (packs, contexte, réglages du moteur et du serveur), vérifier un profil avant de le démarrer, démarrer ou arrêter le moteur. Un seul profil tourne à la fois ; rien n'est démarré ni arrêté à votre insu.

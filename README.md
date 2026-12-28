@@ -6,6 +6,10 @@ A small web control panel for [Basalt-RTX40](https://github.com/FahadAlAlawi/bas
 
 Basalt Control is an independent project: it is not part of Basalt and is not maintained by its authors.
 
+![The benchmark's summary card: three profiles compared, with an overall score and adjustable weights](docs/benchmark.png)
+
+*The summary card of a benchmark run: three profiles compared on an RTX 4080 SUPER (16 GB).*
+
 ## What it does
 
 - **Profiles**: describe how Basalt is started (packs, context, engine and server flags), check a profile before starting it, and start or stop the engine. Only one profile runs at a time; nothing is started or stopped behind your back.
