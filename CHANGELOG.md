@@ -2,6 +2,13 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). While the version starts with 0, any release may change how things work.
 
+## [Unreleased]
+
+### Added
+
+- Busy switch: marks the PC busy from the dashboard. Basalt is stopped, starts are refused, and Basalt's port answers HTTP 503 with the header `X-Basalt-Control: busy` until the state is ended. It survives a restart.
+- `autostart_profile` in `config.json`: the profile to start when the application starts, and again when the busy state ends.
+
 ## [0.1.1] - 2026-12-28
 
 ### Added

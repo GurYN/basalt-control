@@ -267,6 +267,12 @@ impl Supervisor {
 
     pub async fn start(&self, app: &App, p: &Profile) -> Result<(), String> {
         let _one = self.starting.lock().await;
+        if app.busy.is() {
+            return Err(tr!(
+                "the PC is marked busy: end that first (Dashboard)",
+                "le PC est marqué occupé: lever cet état d'abord (Tableau de bord)"
+            ));
+        }
         if self.state().phase != Phase::Stopped {
             return Err(tr!(
                 "Basalt is already running: stop it first",

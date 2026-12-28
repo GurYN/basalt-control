@@ -129,6 +129,17 @@ var LANG = localStorage.getItem('bc-lang') || ((navigator.language || '').toLowe
 var LOCALE = LANG === 'fr' ? 'fr-FR' : 'en-GB';
 document.documentElement.lang = LANG;
 var FR = {
+  'none': 'aucun',
+  'PC busy': 'PC occupé',
+  'PC marked busy: Basalt is stopped': 'PC marqué occupé : Basalt est arrêté',
+  'PC available again': 'PC de nouveau disponible',
+  'End busy: make the models available again': 'Fin de l\'occupation : rendre les modèles disponibles',
+  'Mark the PC busy': 'Marquer le PC occupé',
+  'Busy: Basalt is stopped and nothing starts it. Port {port} answers "PC busy" (503) to the programs that ask for a model.': 'Occupé : Basalt est arrêté et rien ne le démarre. Le port {port} répond « PC occupé » (503) aux programmes qui demandent un modèle.',
+  'Ending it starts "{name}" again.': 'Lever cet état relance « {name} ».',
+  'Busy stops Basalt and frees the graphics card (for a game, say); programs that ask for a model get a clear "PC busy" answer until you end it.': 'L\'état occupé arrête Basalt et libère la carte graphique (pour un jeu, par exemple) ; les programmes qui demandent un modèle reçoivent une réponse claire « PC occupé » tant qu\'il n\'est pas levé.',
+  'Started by itself with this program: "{name}".': 'Lancé tout seul avec ce programme : « {name} ».',
+  'Profile started by itself with this program': 'Profil lancé tout seul avec ce programme',
   '"{name}" holds several models: which ones to test? Each is a column; Basalt switches from one to the next without restarting.': '« {name} » contient plusieurs modèles : lesquels tester ? Chacun fait une colonne ; Basalt passe de l\'un au suivant sans redémarrer.',
   '{n} models': '{n} modèles',
   'Turned off: running code written by a model is allowed only by "allow_code_tests": true in config.json on the machine (then restart). Without it, code benchmarks measure speed only; tool-call checks still work.': 'Désactivé : l\'exécution du code écrit par un modèle n\'est permise que par "allow_code_tests": true dans config.json sur la machine (puis redémarrage). Sans cela, les bancs de code ne mesurent que la vitesse ; les vérifications d\'appels d\'outils fonctionnent toujours.',
@@ -699,6 +710,7 @@ function show(name) {
 function phaseInfo(st) {
   var b = st.basalt, hl = st.health;
   if (b.phase === 'stopping') return [t('Stopping…'), 'warn'];
+  if (st.busy) return [t('PC busy'), 'warn'];
   if (b.phase === 'stopped' && !hl) return [t('Stopped'), ''];
   if (!hl) return [t('Starting…'), 'warn'];
   var pct = hl.load && hl.load.percent;
@@ -1062,7 +1074,14 @@ function viewDash(m) {
     run(api('POST', '/stop'), null).then(function (r) { toast(r.status); pollBadge(); }, function () {});
   } });
   var consoleLink = h('a', { target: '_blank', rel: 'noopener', class: 'hide', style: 'color:var(--accent)', text: t('Open the Basalt console ↗') });
-  add(state, [stLine, h('div', { class: 'row' }, sel, bStart, bStop, consoleLink), stInfo]);
+  // "Busy": the PC is kept for something else. Basalt is stopped and nothing starts it until this is ended.
+  var isBusy = false;
+  var bBusy = h('button', { onclick: function () {
+    bBusy.disabled = true;
+    run(api('POST', '/busy', { busy: !isBusy }), null).then(function (r) { toast(r.busy ? t('PC marked busy: Basalt is stopped') : t('PC available again')); pollBadge(); }, function () { bBusy.disabled = false; });
+  } });
+  var busyNote = h('div', { class: 'dim', style: 'margin-top:10px;font-size:12.5px' });
+  add(state, [stLine, h('div', { class: 'row' }, sel, bStart, bStop, consoleLink), stInfo, h('div', { class: 'row', style: 'margin-top:12px' }, bBusy), busyNote]);
 
   var gpu = h('div', { class: 'card' }, h('h2', { text: t('Machine') })), gpuBody = h('div');
   gpu.appendChild(gpuBody);
@@ -1091,7 +1110,13 @@ function viewDash(m) {
     clear(stLine);
     add(stLine, [h('span', { class: 'pill ' + p[1], text: p[0] }), b.profile && b.phase !== 'stopped' ? h('span', { text: t('profile "{name}"', { name: b.profile }) }) : null,
       b.pid ? h('span', { class: 'dim mono', text: 'pid ' + b.pid }) : null]);
-    bStart.disabled = running; sel.disabled = running; bStop.disabled = !running || b.phase === 'stopping';
+    bStart.disabled = running || !!st.busy; sel.disabled = running || !!st.busy; bStop.disabled = !running || b.phase === 'stopping';
+    isBusy = !!st.busy; bBusy.disabled = false;
+    bBusy.textContent = isBusy ? t('End busy: make the models available again') : t('Mark the PC busy');
+    bBusy.className = isBusy ? 'primary' : '';
+    busyNote.textContent = isBusy
+      ? t('Busy: Basalt is stopped and nothing starts it. Port {port} answers "PC busy" (503) to the programs that ask for a model.', { port: st.basalt_port }) + (st.autostart_profile ? ' ' + t('Ending it starts "{name}" again.', { name: st.autostart_profile }) : '')
+      : t('Busy stops Basalt and frees the graphics card (for a game, say); programs that ask for a model get a clear "PC busy" answer until you end it.') + (st.autostart_profile ? ' ' + t('Started by itself with this program: "{name}".', { name: st.autostart_profile }) : '');
     stInfo.textContent = b.phase === 'stopped' && b.last_exit ? t('Last exit: {reason}', { reason: b.last_exit }) : '';
     if (b.phase === 'running' && b.uses_key && st.health) {
       consoleLink.href = 'http://' + location.hostname + ':' + st.basalt_port + '/'; consoleLink.classList.remove('hide');
@@ -1582,7 +1607,8 @@ function viewSystem(m) {
     [[t('Page reachable from'), local ? t('this machine only ({addr})', { addr: s.listen }) : t('the network ({addr}), over plain HTTP', { addr: s.listen }), local],
       [t('API key for the programs that use the model'), s.api_key_separate ? t('its own key: it does not open this page') : t('the same as the control token: a program that has it can drive this page'), s.api_key_separate],
       [t('Running code written by a model (benchmark)'), s.allow_code_tests ? t('allowed') : t('off'), !s.allow_code_tests],
-      [t('Free arguments for the converter'), s.allow_converter_args ? t('allowed') : t('off'), !s.allow_converter_args]].forEach(function (r) {
+      [t('Free arguments for the converter'), s.allow_converter_args ? t('allowed') : t('off'), !s.allow_converter_args],
+      [t('Profile started by itself with this program'), s.autostart_profile ? s.autostart_profile : t('none'), true]].forEach(function (r) {
       sBody.appendChild(h('div', { class: 'kv', style: 'margin-bottom:6px' }, h('span', { class: 'dim', text: r[0] }), h('span', { class: r[2] ? 'ok' : 'warn', style: 'text-align:right', text: r[1] })));
     });
     sBody.appendChild(h('div', { class: 'row', style: 'margin-top:8px' }, h('span', { class: 'dim', text: t('API key to give to OpenCode and other clients') }), show, keyBox));

@@ -96,6 +96,7 @@ pub fn router(app: St) -> Router {
         .route("/status", get(status))
         .route("/start", post(start))
         .route("/stop", post(stop))
+        .route("/busy", post(busy_set))
         .route("/logs", get(logs))
         .route("/profiles", get(profiles_get).put(profiles_put))
         .route("/profiles/check", post(profile_check))
@@ -179,8 +180,12 @@ async fn status(State(app): State<St>) -> Json<Value> {
         Some(r.json::<Value>().await.unwrap_or(json!({})))
     };
     let (health, live) = tokio::join!(health, app.sys.live());
+    // While busy, the port is answered by this program: that is not a Basalt to report on.
+    let busy = app.busy.is();
+    let health = if busy { None } else { health };
     Json(
-        json!({ "basalt": app.sup.state(), "health": health, "live": live, "basalt_port": app.cfg.basalt_port }),
+        json!({ "basalt": app.sup.state(), "health": health, "live": live, "basalt_port": app.cfg.basalt_port,
+        "busy": busy, "autostart_profile": app.cfg.autostart_profile }),
     )
 }
 
@@ -194,6 +199,27 @@ fn read_profiles(app: &St) -> R<Vec<Profile>> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(e) => Err(failed(e)),
     }
+}
+
+/// The profile with this id, or failing that this name.
+pub async fn profile_named(app: &St, wanted: &str) -> Option<Profile> {
+    let _g = app.profiles_lock.lock().await;
+    let all = read_profiles(app).ok()?;
+    all.iter()
+        .find(|p| p.id == wanted)
+        .or_else(|| all.iter().find(|p| p.name == wanted))
+        .cloned()
+}
+
+#[derive(Deserialize)]
+struct BusyReq {
+    busy: bool,
+}
+
+/// Marks the PC busy (Basalt stopped, nothing starts it, its port answers 503) or free again.
+async fn busy_set(State(app): State<St>, Json(req): Json<BusyReq>) -> R<Json<Value>> {
+    app.busy.set(&app, req.busy).await.map_err(conflict)?;
+    Ok(Json(json!({ "busy": app.busy.is() })))
 }
 
 async fn profiles_get(State(app): State<St>) -> R<Json<Vec<Profile>>> {
@@ -1157,6 +1183,7 @@ async fn system(State(app): State<St>) -> Json<Value> {
         "api_key_separate": app.basalt_key() != app.cfg.token,
         "allow_code_tests": app.cfg.allow_code_tests,
         "allow_converter_args": app.cfg.allow_converter_args,
+        "autostart_profile": app.cfg.autostart_profile,
     }))
 }
 

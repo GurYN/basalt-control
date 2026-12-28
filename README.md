@@ -13,6 +13,7 @@ Basalt Control is an independent project: it is not part of Basalt and is not ma
 ## What it does
 
 - **Profiles**: describe how Basalt is started (packs, context, engine and server flags), check a profile before starting it, and start or stop the engine. Only one profile runs at a time; nothing is started or stopped behind your back.
+- **Busy switch**: one button marks the PC busy (a game, say). Basalt is stopped, nothing starts it, and its port answers a clear "PC busy" (HTTP 503 with the header `X-Basalt-Control: busy`, in the shape of an OpenAI error, without a key) until you end it. The state survives a restart.
 - **Suggestions**: proposes settings for a pack from what the machine has (VRAM, RAM, cores). These are estimates drawn from Basalt's documentation: advice, never an obligation.
 - **Models**: lists the packs on disk, searches Hugging Face for packs already converted for Basalt and says how each would fit the machine, downloads them, and converts GGUF files or checkpoints with Basalt's own converter. Leftover working files (sources, GGUFs, interrupted downloads) are listed and can be deleted.
 - **Console**: Basalt's own web console, shown in a tab, without a second sign-in.
@@ -50,6 +51,7 @@ The first run writes `config.json` in the data folder (`%LOCALAPPDATA%\basalt-co
 | `basalt_port` | Port Basalt listens on | `8080` |
 | `console_port` | Port of the relayed Basalt console (0: off) | `8788` |
 | `hf_token` | Hugging Face token, for gated repositories | none |
+| `autostart_profile` | Profile started when the application starts, by id or by name. Without it nothing starts by itself | none |
 | `language` | `en` or `fr` | `en` |
 
 Then open `http://127.0.0.1:8787` (or `http://<pc-address>:8787` once `listen` is opened to the network) and paste the token. To keep it running, start it at logon, for example with a scheduled task.

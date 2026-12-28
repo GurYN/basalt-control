@@ -5,6 +5,7 @@
 mod i18n;
 mod api;
 mod bench;
+mod busy;
 mod console;
 mod flags;
 mod guard;
@@ -51,6 +52,10 @@ pub struct Config {
     pub console_port: u16,
     #[serde(default)]
     pub hf_token: Option<String>,
+    /// The profile to start when this program starts, by id or by name. Only set here, in the file: without it nothing
+    /// starts by itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autostart_profile: Option<String>,
     /// Language of the application: "en" or "fr". Changed from the page, which writes it back here.
     #[serde(default = "default_language")]
     pub language: String,
@@ -122,6 +127,7 @@ pub struct App {
     pub sources: sources::Sources,
     pub console: console::Sessions,
     pub bench: bench::Bench,
+    pub busy: busy::Busy,
     pub sys: sys::SysCache,
     pub profiles_lock: tokio::sync::Mutex<()>,
 }
@@ -186,6 +192,7 @@ fn load_config(data_dir: &Path) -> std::io::Result<Config> {
         basalt_port: 8080,
         console_port: default_console_port(),
         hf_token: None,
+        autostart_profile: None,
         language: default_language(),
     };
     write_private(
@@ -267,6 +274,7 @@ async fn main() -> std::io::Result<()> {
         sources: sources::Sources::default(),
         console: console::Sessions::default(),
         bench: bench::Bench::default(),
+        busy: busy::Busy::default(),
         sys: sys::SysCache::default(),
         profiles_lock: tokio::sync::Mutex::new(()),
     });
@@ -290,6 +298,12 @@ async fn main() -> std::io::Result<()> {
     }
     let listener = tokio::net::TcpListener::bind(&listen).await?;
     println!("basalt-control listening on http://{listen}");
+    // The state left at the last stop first; then the profile to start by itself, if the file names one.
+    let early = app.clone();
+    tokio::spawn(async move {
+        early.busy.restore(&early).await;
+        busy::autostart(&early).await;
+    });
     let stop_app = app.clone();
     axum::serve(listener, api::router(app))
         .with_graceful_shutdown(async move {

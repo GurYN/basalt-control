@@ -13,6 +13,7 @@ Basalt Control est un projet indépendant : il ne fait pas partie de Basalt et n
 ## Ce qu'il fait
 
 - **Profils** : décrire comment Basalt est lancé (packs, contexte, réglages du moteur et du serveur), vérifier un profil avant de le démarrer, démarrer ou arrêter le moteur. Un seul profil tourne à la fois ; rien n'est démarré ni arrêté à votre insu.
+- **Interrupteur « occupé »** : un bouton marque le PC occupé (pour un jeu, par exemple). Basalt est arrêté, rien ne le démarre, et son port répond clairement « PC occupé » (HTTP 503 avec l'en-tête `X-Basalt-Control: busy`, au format d'erreur d'OpenAI, sans clé) tant que l'état n'est pas levé. L'état survit à un redémarrage.
 - **Suggestions** : propose des réglages pour un pack d'après ce qu'a la machine (VRAM, RAM, cœurs). Ce sont des estimations tirées de la documentation de Basalt : un conseil, jamais une obligation.
 - **Modèles** : liste les packs sur le disque, cherche sur Hugging Face les packs déjà convertis pour Basalt et dit comment chacun conviendrait à la machine, les télécharge, et convertit des fichiers GGUF ou des checkpoints avec le convertisseur de Basalt. Les fichiers de travail restants (sources, GGUF, téléchargements interrompus) sont listés et peuvent être supprimés.
 - **Console** : la console web de Basalt, affichée dans un onglet, sans seconde identification.
@@ -50,6 +51,7 @@ Le premier lancement écrit `config.json` dans le dossier de données (`%LOCALAP
 | `basalt_port` | Port d'écoute de Basalt | `8080` |
 | `console_port` | Port de la console Basalt relayée (0 : désactivée) | `8788` |
 | `hf_token` | Jeton Hugging Face, pour les dépôts à accès restreint | aucun |
+| `autostart_profile` | Profil lancé au démarrage de l'application, par identifiant ou par nom. Sans cette clé, rien ne démarre tout seul | aucun |
 | `language` | `en` ou `fr` | `en` |
 
 Ouvrez ensuite `http://127.0.0.1:8787` (ou `http://<adresse-du-pc>:8787` une fois `listen` ouvert au réseau) et collez le jeton. Pour qu'il tourne en permanence, lancez-le à l'ouverture de session, par exemple avec une tâche planifiée.
