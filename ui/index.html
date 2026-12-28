@@ -1,0 +1,1608 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basalt Control</title>
+<style>
+:root { --bg:#14161a; --panel:#1d2026; --line:#2c313a; --text:#e6e8eb; --dim:#98a1ad; --accent:#f0803c; --ok:#4cc38a; --warn:#e5b454; --err:#ef6b6b; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display:flex; align-items:center; gap:18px; padding:10px 20px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:5; }
+header h1 { font-size:16px; margin:0; letter-spacing:.3px; }
+header h1 span { color:var(--accent); }
+nav { display:flex; gap:4px; }
+nav button { background:none; border:0; color:var(--dim); padding:7px 12px; border-radius:6px; cursor:pointer; font:inherit; }
+nav button.on { background:var(--panel); color:var(--text); }
+#badge { margin-left:auto; }
+table.score td { padding-top:12px; padding-bottom:12px; }
+table.score th { padding-bottom:10px; }
+.tune { margin-top:28px; padding:18px 20px 20px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.015); }
+.tune .legend { display:flex; flex-wrap:wrap; gap:14px 56px; margin-top:18px; align-items:center; }
+.tune .legend > div { display:inline-flex; align-items:center; gap:10px; }
+.tune .legend button { min-width:30px; padding:4px 0; font-size:14px; }
+.seg { display:inline-flex; padding:2px; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+.seg button { background:none; border:0; color:var(--dim); font:inherit; font-size:12px; font-weight:600; letter-spacing:.4px; padding:3px 10px; border-radius:6px; cursor:pointer; transition:background .15s, color .15s; }
+.seg button:hover { color:var(--text); }
+.seg button.on { background:var(--accent); color:#14161a; cursor:default; }
+.seg button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+main { padding:18px 20px 60px; max-width:1280px; margin:0 auto; }
+.grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fit, minmax(330px, 1fr)); }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+.card h2 { margin:0 0 10px; font-size:12px; color:var(--dim); font-weight:600; text-transform:uppercase; letter-spacing:.6px; }
+.row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.row + .row { margin-top:8px; }
+button, input, textarea { font:inherit; color:var(--text); background:#262a32; border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
+textarea { width:100%; font-family:ui-monospace, Menlo, Consolas, monospace; font-size:12.5px; }
+button { cursor:pointer; }
+button:hover { border-color:#4a515e; }
+button:disabled { opacity:.45; cursor:default; }
+button.primary { background:var(--accent); border-color:var(--accent); color:#1a1205; font-weight:600; }
+button.danger { color:var(--err); }
+button.small { padding:3px 8px; font-size:12.5px; }
+input[type=checkbox] { width:16px; height:16px; padding:0; }
+.pill { display:inline-block; padding:2px 10px; border-radius:99px; font-size:12.5px; font-weight:600; background:#2a2f38; color:var(--dim); }
+.pill.ok { background:#173a2b; color:var(--ok); } .pill.warn { background:#3d3218; color:var(--warn); } .pill.err { background:#412020; color:var(--err); }
+.dim { color:var(--dim); } .err { color:var(--err); } .ok { color:var(--ok); } .warn { color:var(--warn); }
+.mono { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:12.5px; }
+.bar { height:8px; background:#2a2f38; border-radius:99px; overflow:hidden; margin:4px 0 10px; }
+.bar > i { display:block; height:100%; background:var(--accent); border-radius:99px; transition:width .4s; }
+.kv { display:flex; justify-content:space-between; gap:10px; }
+pre.log { background:#0f1114; border:1px solid var(--line); border-radius:8px; padding:10px; margin:0; height:340px; overflow:auto; white-space:pre-wrap; word-break:break-word; font:12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+th { color:var(--dim); font-weight:600; font-size:12px; }
+td.num, th.num { text-align:right; white-space:nowrap; }
+.split { display:grid; grid-template-columns:230px 1fr; gap:14px; }
+@media (max-width:800px) { .split { grid-template-columns:1fr; } }
+.plist button { display:block; width:100%; text-align:left; margin-bottom:6px; }
+.plist button.on { border-color:var(--accent); }
+.setting { display:grid; grid-template-columns:minmax(150px, 230px) minmax(120px, 220px) 30px; gap:6px; align-items:center; margin-top:6px; }
+.setting .desc { grid-column:1 / -1; font-size:12px; color:var(--dim); margin:0 0 4px; }
+fieldset { border:1px solid var(--line); border-radius:8px; margin:12px 0 0; padding:10px 12px; }
+legend { color:var(--dim); font-size:12px; padding:0 6px; }
+.f { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--dim); min-width:0; }
+.f > * { font-size:14px; }
+.cols { display:grid; gap:10px; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); }
+.pk { position:relative; display:inline-block; min-width:170px; max-width:100%; color:var(--text); }
+.pk.wide { display:block; }
+.pk-btn { display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:6px 10px; }
+.pk-btn:focus-visible, .pk.open .pk-btn { outline:none; border-color:var(--accent); box-shadow:0 0 0 2px rgba(240,128,60,.22); }
+.pk-lab { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pk-lab.none { color:var(--dim); }
+.pk-hint { flex:none; color:var(--dim); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.pk-chev { flex:none; width:12px; height:12px; color:var(--dim); transition:transform .15s; }
+.pk.open .pk-chev { transform:rotate(180deg); color:var(--text); }
+.pk-pop { position:absolute; left:0; top:calc(100% + 4px); z-index:15; min-width:100%; width:max-content; max-width:min(620px, 92vw); background:#22262d; border:1px solid #3a404b; border-radius:8px; box-shadow:0 12px 32px rgba(0,0,0,.5); padding:4px; }
+.pk-pop.up { top:auto; bottom:calc(100% + 4px); }
+.pk-pop.right { left:auto; right:0; }
+.pk-find { width:100%; margin-bottom:4px; background:#181b20; }
+.pk-find:focus { outline:none; border-color:var(--accent); }
+.pk-list { max-height:288px; overflow-y:auto; }
+.pk-it { display:flex; align-items:center; gap:10px; padding:6px 8px; border-radius:6px; cursor:pointer; }
+.pk-it.act { background:#30353f; }
+.pk-it.sel .pk-name { color:var(--accent); }
+.pk-tick { flex:none; width:12px; height:12px; color:var(--accent); visibility:hidden; }
+.pk-it.sel .pk-tick { visibility:visible; }
+.pk-txt { flex:1; min-width:0; }
+.pk-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pk-it.none .pk-name { color:var(--dim); }
+.pk-note { font-size:11.5px; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pk-empty { padding:8px; color:var(--dim); }
+.pk.cb { display:inline-flex; }
+.pk-in { flex:1; min-width:0; width:100%; padding-right:30px; }
+.pk-in:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 2px rgba(240,128,60,.22); }
+.pk-tog { position:absolute; right:1px; top:1px; bottom:1px; width:28px; padding:0; border:0; background:none; display:flex; align-items:center; justify-content:center; }
+#login { position:fixed; inset:0; background:var(--bg); display:flex; align-items:center; justify-content:center; z-index:20; }
+#login .card { width:380px; }
+#toast { position:fixed; right:18px; bottom:18px; max-width:520px; z-index:30; display:flex; flex-direction:column; gap:8px; }
+#toast div { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--accent); padding:9px 13px; border-radius:8px; white-space:pre-wrap; }
+#toast div.err { border-left-color:var(--err); }
+#consoleHost { position:fixed; left:0; right:0; bottom:0; top:52px; background:var(--bg); }
+#consoleHost iframe { width:100%; height:100%; border:0; display:block; }
+.hide { display:none !important; }
+</style>
+</head>
+<body>
+<div id="login" class="hide"><div class="card">
+  <h2>Basalt Control</h2>
+  <p class="dim" id="tokhelp"></p>
+  <div class="row"><input id="tok" type="password" style="flex:1" autocomplete="off"><button class="primary" id="tokok"></button></div>
+  <p id="tokerr" class="err"></p>
+</div></div>
+<header>
+  <h1><span>Basalt</span> Control</h1>
+  <nav id="nav"></nav>
+  <span id="badge" class="pill">…</span>
+  <div id="langSeg" class="seg" role="group"></div>
+</header>
+<main id="main"></main>
+<div id="consoleHost" class="hide"></div>
+<div id="toast"></div>
+<script>
+'use strict';
+// ---------- language ----------
+// English is the language of the code: t('English text', {name: value}) gives the text in the chosen language,
+// with each {name} replaced. FR holds the French for each English text; a text missing from it stays in English.
+// The server has the same setting for what it writes itself; the two are kept in step (see syncLanguage).
+var LANG = localStorage.getItem('bc-lang') || ((navigator.language || '').toLowerCase().indexOf('fr') === 0 ? 'fr' : 'en');
+var LOCALE = LANG === 'fr' ? 'fr-FR' : 'en-GB';
+document.documentElement.lang = LANG;
+var FR = {
+  'Turned off: running code written by a model is allowed only by "allow_code_tests": true in config.json on the machine (then restart). Without it, code benchmarks measure speed only; tool-call checks still work.': 'Désactivé : l\'exécution du code écrit par un modèle n\'est permise que par "allow_code_tests": true dans config.json sur la machine (puis redémarrage). Sans cela, les bancs de code ne mesurent que la vitesse ; les vérifications d\'appels d\'outils fonctionnent toujours.',
+  'Off ("allow_converter_args" in config.json)': 'Désactivé ("allow_converter_args" dans config.json)',
+  'Free arguments for the converter are allowed only by "allow_converter_args": true in config.json on the machine (then restart).': 'Les arguments libres du convertisseur ne sont permis que par "allow_converter_args": true dans config.json sur la machine (puis redémarrage).',
+  'Security': 'Sécurité', 'Show': 'Afficher', 'allowed': 'autorisé', 'off': 'désactivé',
+  'Page reachable from': 'Page accessible depuis',
+  'this machine only ({addr})': 'cette machine seulement ({addr})',
+  'the network ({addr}), over plain HTTP': 'le réseau ({addr}), en HTTP simple',
+  'API key for the programs that use the model': 'Clé d\'API des programmes qui utilisent le modèle',
+  'its own key: it does not open this page': 'une clé à part : elle n\'ouvre pas cette page',
+  'the same as the control token: a program that has it can drive this page': 'la même que le jeton de contrôle : un programme qui l\'a peut piloter cette page',
+  'Running code written by a model (benchmark)': 'Exécution du code écrit par un modèle (banc d\'essai)',
+  'Free arguments for the converter': 'Arguments libres du convertisseur',
+  'API key to give to OpenCode and other clients': 'Clé d\'API à donner à OpenCode et aux autres clients',
+  'These choices are made in config.json on the machine, never from this page: whoever holds the token cannot widen them. Profiles can only point Basalt at files of the model store and of the Basalt release.': 'Ces choix se font dans config.json sur la machine, jamais depuis cette page : le détenteur du jeton ne peut pas les élargir. Les profils ne peuvent diriger Basalt que vers des fichiers du dossier de modèles et de celui de Basalt.',
+  'Paste the access token (the "token" field of config.json on the PC).': 'Collez le jeton d\'accès (champ « token » de config.json sur le PC).',
+  'token': 'jeton',
+  'Enter': 'Entrer',
+  'recommended context': 'contexte recommandé',
+  'GiB': 'Gio',
+  'Loading {pct}%': 'Chargement {pct} %',
+  '{label} (unsupervised)': '{label} (non supervisé)',
+  'Source: {dataset}': 'Source: {dataset}',
+  '{n} problem': '{n} problème',
+  '{n} problems': '{n} problèmes',
+  'loaded in {s} s': 'chargé en {s} s',
+  '{n} tokens, {think} of them thinking': '{n} tokens dont {think} de réflexion',
+  'drafts {pct}%': 'brouillons {pct} %',
+  'cut at the limit': 'coupé à la limite',
+  'passed': 'réussi',
+  'failed': 'échoué',
+  'tests {ok}/{total}': 'tests {ok}/{total}',
+  '{pct}%': '{pct} %',
+  'passed ({ok}/{done} so far, out of {total})': 'réussis ({ok}/{done}, en cours sur {total})',
+  'passed ({ok}/{done})': 'réussis ({ok}/{done})',
+  '{n} tok/s on average': '{n} tok/s en moyenne',
+  '{n} min of generation': '{n} min de génération',
+  'All problems.': 'Tous les problèmes.',
+  '{n} problem failed on at least one profile.': '{n} problème(s) échoué(s) chez au moins un profil.',
+  '{n} problems failed on at least one profile.': '{n} problème(s) échoué(s) chez au moins un profil.',
+  'All requests outside the benchmarks': 'Ensemble des requêtes hors benchmarks',
+  'Overall': 'Ensemble',
+  '(cancelled)': '(annulé)',
+  '{n} more': '{n} autre(s)',
+  'no model': 'aucun modèle',
+  'profile "{name}"': 'profil « {name} »',
+  'Last exit: {reason}': 'Dernier arrêt: {reason}',
+  'MiB': 'Mio',
+  'Load {pct}%': 'Charge {pct} %',
+  'Another engine on the GPU: {names}': 'Autre moteur sur le GPU: {names}',
+  'Model {n}': 'Modèle {n}',
+  'VRAM {vram} GiB ({others} used elsewhere), RAM {ram} GiB, pack {pack} GiB': 'VRAM {vram} Gio (dont {others} pris ailleurs), RAM {ram} Gio, pack {pack} Gio',
+  '(currently: {value})': '(actuellement: {value})',
+  'Apply settings ({n})': 'Appliquer ces {n} réglages',
+  '{n} setting applied.': '{n} réglage(s) appliqué(s).',
+  '{n} settings applied.': '{n} réglage(s) appliqué(s).',
+  'Ignored (managed by the application): {names}.': 'Ignorés (gérés par l\'application): {names}.',
+  'Not in the schema of this version: {names} — run "Check".': 'Absents du schéma de cette version: {names} — lancez « Vérifier ».',
+  'Check could not run: {output}': 'Vérification impossible: {output}',
+  'file': 'fichier',
+  'Code {code}': 'Code {code}',
+  '✘ "{key}": this model ({engine} engine) does not take this setting — remove it.': '✘ « {key} »: ce modèle (moteur {engine}) ne prend pas ce réglage — retirez-le.',
+  '✘ pack not found: {path}': '✘ pack introuvable: {path}',
+  '{name} (copy)': '{name} (copie)',
+  'architecture {name}': 'architecture {name}',
+  'type {name}': 'type {name}',
+  'weights {dtype}': 'poids {dtype}',
+  'derived from {names}': 'dérivé de {names}',
+  'license {name}': 'licence {name}',
+  '{n} file': '{n} fichier',
+  '{n} files': '{n} fichiers',
+  'Source complete on disk ({size}).': 'Source complète sur le disque ({size}).',
+  'Partial source: {done} of {total} files ({size}).': 'Source partielle: {done} fichiers sur {total} ({size}).',
+  'e.g. {example}': 'ex. {example}',
+  '{n} pack found': '{n} pack trouvé',
+  '{n} packs found': '{n} packs trouvés',
+  'estimate for this machine: {vram} GiB card, {ram} GiB RAM of which {lockable} lockable. Advice, not a requirement: everything can still be downloaded.': 'estimation pour cette machine: carte {vram} Gio, RAM {ram} Gio dont {lockable} verrouillables. Un conseil, pas une obligation: tout reste téléchargeable.',
+  '{n} download': '{n} téléchargement',
+  '{n} downloads': '{n} téléchargements',
+  'author/repo or huggingface.co URL — {n} RTX40 repos suggested': 'auteur/dépôt ou adresse huggingface.co — {n} dépôts RTX40 proposés',
+  '{size} used. These files are only needed to redo a conversion: the packs above do not depend on them.': '{size} occupés. Ces fichiers ne servent qu\'à refaire une conversion: les packs ci-dessus n\'en dépendent pas.',
+  '{size} freed': '{size} libérés',
+  '{size} free': '{size} libres',
+  '{speed} MiB/s · {min} min left': '{speed} Mio/s · reste {min} min',
+  'source · {done} / {total} files': 'source · {done} / {total} fichiers',
+  'Run "{cmd}"': 'Lancer « {cmd} »',
+  'not available': 'inconnue',
+  'update available': 'mise à jour disponible',
+  'Token rejected.': 'Jeton refusé.',
+  'token rejected': 'jeton refusé',
+  'Filter…': 'Filtrer…',
+  'No items.': 'Aucun élément.',
+  'Show list': 'Afficher la liste',
+  'Confirm?': 'Confirmer ?',
+  'Dashboard': 'Tableau de bord',
+  'Console': 'Console',
+  'Profiles': 'Profils',
+  'Models': 'Modèles',
+  'Benchmark': 'Banc d\'essai',
+  'System': 'Système',
+  'Stopping…': 'Arrêt en cours…',
+  'Stopped': 'Arrêté',
+  'Starting…': 'Démarrage…',
+  'Ready': 'Prêt',
+  'Server up, model not loaded': 'Serveur actif, modèle non chargé',
+  'Opening the console…': 'Ouverture de la console…',
+  'Basalt console': 'Console Basalt',
+  'Compare profiles on the same requests': 'Comparer des profils sur les mêmes requêtes',
+  'Results': 'Résultats',
+  'No results shown.': 'Aucun résultat affiché.',
+  'Past benchmarks': 'Bancs d\'essai passés',
+  'Download the set': 'Télécharger le jeu',
+  'Downloading…': 'Téléchargement…',
+  'Test set downloaded': 'Jeu de tests téléchargé',
+  'with tests': 'avec tests',
+  'no tests': 'sans test',
+  'Custom request, sent as is to every profile (optional, no automatic test)': 'Requête personnelle, envoyée telle quelle à chaque profil (facultatif, sans test automatique)',
+  'all': 'tous',
+  'Run the benchmark': 'Lancer le banc d\'essai',
+  'Benchmark started': 'Banc d\'essai lancé',
+  'Profiles to compare (loaded one after the other)': 'Profils à comparer (chargés l\'un après l\'autre)',
+  'Requests are sent at temperature 0 to limit randomness (two runs may still differ slightly)': 'Les requêtes partent à température 0 pour limiter le hasard (deux passages peuvent tout de même différer un peu)',
+  'Public benchmarks. EvalPlus (Python code): a problem passes when the code passes all its tests. BFCL (tool calls): passes when the calls are the expected ones; nothing is executed there. Full sets take a long time: about an hour per profile for EvalPlus.': 'Benchmarks publics. EvalPlus (code Python): un problème est réussi quand le code passe tous ses tests. BFCL (appels d\'outils): réussi quand les appels sont ceux attendus; rien n\'y est exécuté. Les jeux entiers prennent longtemps: de l\'ordre d\'une heure par profil pour EvalPlus.',
+  'Problems per set': 'Nombre de problèmes par jeu',
+  '(empty: all; the first ones are taken; for BFCL, per category)': '(vide: tous; les premiers sont pris; pour BFCL, par catégorie)',
+  'Run the tests on the code in the answers (the code written by the model is executed on this PC, in a separate folder)': 'Lancer les tests sur le code des réponses (le code écrit par le modèle est exécuté sur ce PC, dans un dossier à part)',
+  'The running model is stopped during the benchmark, then its profile is restarted at the end.': 'Le modèle en cours est arrêté pendant le banc d\'essai, puis son profil est relancé à la fin.',
+  'Running': 'En cours',
+  'Done': 'Terminé',
+  'Cancelled': 'Annulé',
+  'Cancel': 'Annuler',
+  'Cancellation requested: the current request finishes first': 'Annulation demandée: la requête en cours se termine d\'abord',
+  'Request': 'Requête',
+  'Click to read the answers side by side': 'Cliquer pour lire les réponses côte à côte',
+  'Click to see the problems': 'Cliquer pour voir les problèmes',
+  'Failures only': 'Seulement les échecs',
+  'Show all': 'Tout afficher',
+  'None yet.': 'Aucun pour l\'instant.',
+  'Date': 'Date',
+  'Requests': 'Requêtes',
+  'View': 'Voir',
+  'Delete': 'Supprimer',
+  'Deleted': 'Supprimé',
+  'Basalt server': 'Serveur Basalt',
+  '(no profile)': '(aucun profil)',
+  'Start': 'Démarrer',
+  'Create a profile first (Profiles tab).': 'Créez d\'abord un profil (onglet Profils).',
+  'Start requested': 'Démarrage lancé',
+  'Stop': 'Arrêter',
+  'Open the Basalt console ↗': 'Ouvrir la console Basalt ↗',
+  'Machine': 'Machine',
+  'Server models': 'Modèles du serveur',
+  'Server stopped.': 'Serveur arrêté.',
+  'Basalt log': 'Journal de Basalt',
+  'nvidia-smi is not responding.': 'nvidia-smi ne répond pas.',
+  'Unload': 'Décharger',
+  'Load': 'Charger',
+  'Unloaded': 'Déchargé',
+  'Loaded': 'Chargé',
+  'New profile': 'Nouveau profil',
+  '+ New profile': '+ Nouveau profil',
+  'Profiles saved': 'Profils enregistrés',
+  'not in list': 'hors liste',
+  'Setting not in the schema of this Basalt version.': 'Réglage absent du schéma de cette version de Basalt.',
+  'Remove': 'Retirer',
+  'No settings: Basalt defaults.': 'Aucun réglage: valeurs par défaut de Basalt.',
+  'add a setting…': 'ajouter un réglage…',
+  'Add': 'Ajouter',
+  'Choose a profile.': 'Choisissez un profil.',
+  'No profiles. Create one to start Basalt with your settings.': 'Aucun profil. Créez-en un pour démarrer Basalt avec vos réglages.',
+  'all (e.g. 0-15)': 'tous (ex. 0-15)',
+  'Name': 'Nom',
+  'Equivalent of taskset: the logical CPUs the server and its engine may run on.': 'Équivalent de taskset: les CPU logiques sur lesquels le serveur et son moteur peuvent tourner.',
+  'CPU affinity': 'Affinité CPU',
+  'Reachable on the network (API and console, behind the API key)': 'Accessible sur le réseau (API et console, derrière la clé d\'API)',
+  'not found': 'introuvable',
+  '— choose a pack —': '— choisir un pack —',
+  'file name': 'nom du fichier',
+  'Model and engine settings': 'Réglages du modèle et du moteur',
+  'Suggest for this machine': 'Suggérer pour cette machine',
+  'Choose a pack first.': 'Choisissez d\'abord un pack.',
+  'Reading the machine…': 'Lecture de la machine…',
+  'Settings applied to the model — remember to save.': 'Réglages appliqués au modèle — pensez à enregistrer.',
+  '.basalt pack': 'Pack .basalt',
+  'Alias (name in the API)': 'Alias (nom dans l\'API)',
+  'Remove this model': 'Retirer ce modèle',
+  '+ Add a model': '+ Ajouter un modèle',
+  'Engine — for all models of the profile': 'Moteur — pour tous les modèles du profil',
+  'Server': 'Serveur',
+  'Paste a command line': 'Coller une ligne de commande',
+  'Apply to model 1': 'Appliquer au modèle 1',
+  'Save': 'Enregistrer',
+  'Check': 'Vérifier',
+  'Checking…': 'Vérification…',
+  '✔ Basalt accepts this configuration.': '✔ Basalt accepte cette configuration.',
+  'The syntax is valid, but the model will refuse to start:': 'La syntaxe est bonne, mais le modèle refusera de démarrer:',
+  'Generated file:': 'Fichier généré:',
+  'Duplicate': 'Dupliquer',
+  'Basalt configuration schema not found: the settings have no descriptions.': 'Schéma de configuration de Basalt introuvable: les réglages ne sont pas décrits.',
+  'Basalt packs on this PC': 'Packs Basalt sur ce PC',
+  'Download from Hugging Face': 'Télécharger depuis Hugging Face',
+  'author/repo or Hugging Face URL': 'auteur/dépôt ou adresse Hugging Face',
+  'File': 'Fichier',
+  'Size': 'Taille',
+  'Download': 'Télécharger',
+  'Download started': 'Téléchargement lancé',
+  'Basalt packs ready': 'Packs Basalt prêts',
+  'Convertible': 'Convertible',
+  'Not supported': 'Non pris en charge',
+  'Convertible, but blocked': 'Convertible, mais bloqué',
+  'gated': 'accès restreint',
+  'Source not downloaded yet.': 'Source pas encore téléchargée.',
+  'Resume': 'Reprendre',
+  'Download the source': 'Télécharger la source',
+  'Source download started': 'Téléchargement de la source lancé',
+  'Delete the source': 'Supprimer la source',
+  'Source deleted': 'Source supprimée',
+  'Pack name': 'Nom du pack',
+  'Extra arguments': 'Arguments en plus',
+  'Convert to a Basalt pack': 'Convertir en pack Basalt',
+  'Conversion started': 'Conversion lancée',
+  'Reading the repo…': 'Lecture du dépôt…',
+  'Search for a model already converted for Basalt (e.g. Agent Venus, Qwen4) — empty: all published packs': 'Rechercher un modèle déjà converti pour Basalt (ex. Agent Venus, Qwen4) — vide: tous les packs publiés',
+  'Searching Hugging Face and reading the repos…': 'Recherche sur Hugging Face et lecture des dépôts…',
+  'Fits': 'Convient',
+  'Tight': 'Juste',
+  'Very slow': 'Très lent',
+  'Does not fit': 'Ne tient pas',
+  'Not estimated': 'Non estimé',
+  'Verdict': 'Avis',
+  'Pack': 'Pack',
+  'Format': 'Format',
+  'official': 'officiel',
+  'community': 'communauté',
+  'already on disk': 'déjà sur le disque',
+  '★ Recommended': '★ Conseillé',
+  'Other repos with the same name, to be converted (result not guaranteed):': 'Autres dépôts du même nom, à convertir (résultat non garanti):',
+  'Inspect': 'Analyser',
+  'Search': 'Rechercher',
+  'Inspect the repo': 'Analyser le dépôt',
+  'Downloaded GGUFs — conversion': 'GGUF téléchargés — conversion',
+  'Working files': 'Fichiers de travail',
+  'None: no checkpoint source, no GGUF, no interrupted download.': 'Aucun: ni source de checkpoint, ni GGUF, ni téléchargement interrompu.',
+  'Source': 'Source',
+  'Interrupted': 'Interrompu',
+  'Type': 'Type',
+  'Details': 'Détail',
+  'No packs. Search for one below.': 'Aucun pack. Recherchez-en un ci-dessous.',
+  'Origin': 'Origine',
+  'Pack deleted': 'Pack supprimé',
+  'No GGUF in the models folder. A GGUF downloaded above appears here.': 'Aucun GGUF dans le dossier de modèles. Un GGUF téléchargé ci-dessus apparaît ici.',
+  '— model GGUF —': '— GGUF du modèle —',
+  '(none)': '(aucun)',
+  'Dry run started': 'Essai à blanc lancé',
+  'Pack-name': 'Nom-du-pack',
+  'The Basalt converter writes a new .basalt pack from a GGUF downloaded above: one more file on disk. The GGUF is not modified.': 'Le convertisseur de Basalt écrit un nouveau pack .basalt à partir d\'un GGUF téléchargé ci-dessus: un fichier de plus sur le disque. Le GGUF n\'est pas modifié.',
+  'Model (--gguf)': 'Modèle (--gguf)',
+  'Vision projector (--mmproj)': 'Projecteur vision (--mmproj)',
+  'Drafter (--drafter)': 'Drafter (--drafter)',
+  'The drafter (DFlash 2, MTP) and the vision part are copied from this pack. It must have the same vocabulary as the GGUF: a pack of the same base model.': 'Le drafter (DFlash 2, MTP) et la vision sont recopiés de ce pack. Il doit avoir le même vocabulaire que le GGUF: un pack du même modèle de base.',
+  'Drafter and vision from a pack (--sections-from)': 'Drafter et vision d\'un pack (--sections-from)',
+  'Reads the GGUF and computes the pack without writing anything: tells whether the format is accepted.': 'Lit le GGUF et calcule le pack sans rien écrire: dit si le format est accepté.',
+  'Dry run': 'Essai à blanc',
+  'Convert': 'Convertir',
+  'in progress': 'en cours',
+  'done': 'terminé',
+  'interrupted (can be resumed)': 'interrompu (reprise possible)',
+  'verifying SHA-256…': 'vérification SHA-256…',
+  'Interrupt': 'Interrompre',
+  'Basalt prerequisites': 'Prérequis de Basalt',
+  'Reading…': 'Lecture…',
+  'Versions and folders': 'Versions et dossiers',
+  'Jobs': 'Tâches',
+  'Refresh': 'Relire',
+  'Installed Basalt': 'Basalt installé',
+  'unknown': 'inconnu',
+  'Latest published version': 'Dernière version publiée',
+  'Basalt folder': 'Dossier de Basalt',
+  'Packs': 'Packs',
+  'Application data': 'Données de l\'application',
+  'No jobs run since the application started.': 'Aucune tâche lancée depuis le démarrage de l\'application.',
+  'View log': 'Voir le journal',
+  'Overall score': 'Score global',
+  'out of 100, from the three marks below and the weights': 'sur 100, d\'après les trois notes ci-dessous et les poids',
+  'Code quality': 'Qualité code',
+  'Mean pass rate of the code benchmarks (HumanEval+, MBPP+). ± is the 95% margin for the number of problems run: a gap smaller than it may be chance.': 'Taux de réussite moyen des benchmarks de code (HumanEval+, MBPP+). ± est la marge à 95 % pour le nombre de problèmes passés: un écart plus petit peut relever du hasard.',
+  'Throughput on long answers': 'Débit sur réponses longues',
+  'Tokens per second on the requests outside the benchmarks, whose answers run to thousands of tokens.': 'Tokens par seconde sur les requêtes hors benchmarks, dont les réponses font des milliers de tokens.',
+  '{n} tok/s': '{n} tok/s',
+  'Tool-call quality': 'Qualité outils',
+  'Mean pass rate of the BFCL categories. ± is the 95% margin for the number of problems run: a gap smaller than it may be chance.': 'Taux de réussite moyen des catégories BFCL. ± est la marge à 95 % pour le nombre de problèmes passés: un écart plus petit peut relever du hasard.',
+  'Speed': 'Rapidité',
+  '100 for the fastest profile of this run; the others in proportion to their time per request, thinking included.': '100 pour le profil le plus rapide de ce passage; les autres en proportion de leur temps par requête, réflexion comprise.',
+  '{s} s per request': '{s} s par requête',
+  'Problems passed per minute': 'Problèmes réussis par minute',
+  'Problems passed over the minutes spent generating.': 'Problèmes réussis rapportés aux minutes de génération.',
+  'Share of thinking': 'Part de réflexion',
+  'Part of the output tokens spent thinking before the answer.': 'Part des tokens produits passée à réfléchir avant la réponse.',
+  'Tokens per request': 'Tokens par requête',
+  'Output tokens per request on average, thinking included.': 'Tokens produits par requête en moyenne, réflexion comprise.',
+  'Balanced': 'Équilibré', 'Code first': 'Code d\'abord', 'Tools first': 'Outils d\'abord', 'Quality only': 'Qualité seule', 'Speed first': 'Rapidité d\'abord',
+  'Code {a}% · Tools {b}% · Speed {c}%': 'Code {a} % · Outils {b} % · Rapidité {c} %',
+  'Less weight': 'Moins de poids', 'More weight': 'Plus de poids',
+  'What the score favours': 'Ce que le score privilégie',
+  'Details by request': 'Détail par requête',
+  'Code': 'Code',
+  'Tools': 'Outils',
+  'A single score hides trade-offs: read the three marks too, and set the weights to what matters to you. Speed is relative to the profiles of this run, so scores of different runs do not compare.': 'Un score unique cache des compromis: lisez aussi les trois notes, et réglez les poids selon ce qui compte pour vous. La rapidité est relative aux profils de ce passage: les scores de passages différents ne se comparent donc pas.'
+};
+function t(s, vars) {
+  var out = LANG === 'fr' && Object.prototype.hasOwnProperty.call(FR, s) ? FR[s] : s;
+  return vars ? out.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m; }) : out;
+}
+// ---------- small helpers ----------
+function h(tag, attrs) {
+  var el = document.createElement(tag), i, k;
+  if (attrs) for (k in attrs) {
+    var v = attrs[k];
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+    else if (k === 'value' || k === 'checked' || k === 'disabled' || k === 'selected') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (i = 2; i < arguments.length; i++) add(el, arguments[i]);
+  return el;
+}
+function add(el, c) {
+  if (c === null || c === undefined || c === false) return;
+  if (Array.isArray(c)) c.forEach(function (x) { add(el, x); });
+  else el.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c)));
+}
+// ---------- picker: the select of this page ----------
+// items: [{ value, label, hint (right, dim: a size), note (second line), none (a "nothing chosen" entry) }].
+// The element has .value, .disabled, .setItems(items, value) and takes o.onchange(value).
+var openPk = null;
+document.addEventListener('mousedown', function (e) { if (openPk && !openPk.contains(e.target)) openPk.shut(); });
+function svg(path) {
+  var NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+  s.setAttribute('viewBox', '0 0 12 12'); s.setAttribute('aria-hidden', 'true');
+  p.setAttribute('d', path); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '1.6');
+  p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+  s.appendChild(p); return s;
+}
+function picker(items, value, o) {
+  o = o || {};
+  var val = value === undefined || value === null ? '' : String(value), act = -1, shown = [], off = false;
+  var lab = h('span', { class: 'pk-lab' }), hint = h('span', { class: 'pk-hint' }), chev = svg('M2.5 4.5 6 8l3.5-3.5');
+  chev.setAttribute('class', 'pk-chev');
+  var btn = h('button', { type: 'button', class: 'pk-btn', 'aria-haspopup': 'listbox', 'aria-expanded': 'false' }, lab, hint, chev);
+  var find = h('input', { class: 'pk-find', placeholder: t('Filter…') }), list = h('div', { class: 'pk-list', role: 'listbox' });
+  var pop = h('div', { class: 'pk-pop hide' }, find, list);
+  var root = h('div', { class: 'pk' + (o.wide ? ' wide' : ''), style: o.style }, btn, pop);
+  function current() { return items.filter(function (it) { return String(it.value) === val; })[0]; }
+  function face() {
+    var it = current();
+    lab.textContent = it ? it.label : (o.placeholder || '—'); lab.className = 'pk-lab' + (!it || it.none ? ' none' : '');
+    hint.textContent = it && it.hint ? it.hint : ''; btn.title = it && !it.none ? it.label : '';
+  }
+  function mark() {
+    Array.prototype.forEach.call(list.children, function (n, i) { if (n.classList.contains('pk-it')) n.classList.toggle('act', i === act); });
+    if (list.children[act] && list.children[act].scrollIntoView) list.children[act].scrollIntoView({ block: 'nearest' });
+  }
+  function draw() {
+    var q = find.value.trim().toLowerCase();
+    shown = items.filter(function (it) { return !q || (it.label + ' ' + (it.note || '')).toLowerCase().indexOf(q) >= 0; });
+    clear(list);
+    shown.forEach(function (it, i) {
+      var tick = svg('M2 6.5 4.8 9 10 3.2'); tick.setAttribute('class', 'pk-tick');
+      var on = String(it.value) === val;
+      list.appendChild(h('div', { class: 'pk-it' + (on ? ' sel' : '') + (it.none ? ' none' : ''), role: 'option', 'aria-selected': on ? 'true' : 'false', title: it.label,
+        onmousemove: function () { if (act !== i) { act = i; mark(); } }, onclick: function () { choose(it); } },
+        tick, h('div', { class: 'pk-txt' }, h('div', { class: 'pk-name', text: it.label }), it.note ? h('div', { class: 'pk-note', text: it.note }) : null),
+        it.hint ? h('span', { class: 'pk-hint', text: it.hint }) : null));
+    });
+    if (!shown.length) list.appendChild(h('div', { class: 'pk-empty', text: t('No items.') }));
+    act = Math.max(0, shown.map(function (it) { return String(it.value); }).indexOf(val));
+    mark();
+  }
+  function choose(it) {
+    var changed = String(it.value) !== val;
+    val = String(it.value); face(); root.shut(); btn.focus();
+    if (changed && o.onchange) o.onchange(val);
+  }
+  function open() {
+    if (off || !pop.classList.contains('hide')) return;
+    if (openPk) openPk.shut();
+    openPk = root; find.value = ''; find.classList.toggle('hide', items.length < 8);
+    pop.classList.remove('hide', 'up', 'right'); root.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+    draw();
+    var r = pop.getBoundingClientRect(), b = btn.getBoundingClientRect();
+    if (r.bottom > window.innerHeight - 8 && b.top > window.innerHeight - b.bottom) pop.classList.add('up');
+    if (r.right > document.documentElement.clientWidth - 8) pop.classList.add('right');
+    if (items.length >= 8) find.focus();
+  }
+  root.shut = function () {
+    pop.classList.add('hide'); root.classList.remove('open'); btn.setAttribute('aria-expanded', 'false');
+    if (openPk === root) openPk = null;
+  };
+  btn.addEventListener('click', function () { if (pop.classList.contains('hide')) open(); else root.shut(); });
+  root.addEventListener('keydown', function (e) {
+    var isOpen = !pop.classList.contains('hide'), k = e.key;
+    if (!isOpen) { if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); open(); } return; }
+    if (k === 'Escape') { e.preventDefault(); root.shut(); btn.focus(); }
+    else if (k === 'ArrowDown') { e.preventDefault(); act = Math.min(shown.length - 1, act + 1); mark(); }
+    else if (k === 'ArrowUp') { e.preventDefault(); act = Math.max(0, act - 1); mark(); }
+    else if (k === 'Home' && e.target !== find) { e.preventDefault(); act = 0; mark(); }
+    else if (k === 'End' && e.target !== find) { e.preventDefault(); act = shown.length - 1; mark(); }
+    else if (k === 'Enter') { e.preventDefault(); if (shown[act]) choose(shown[act]); }
+    else if (k === 'Tab') root.shut();
+  });
+  find.addEventListener('input', draw);
+  Object.defineProperty(root, 'value', { get: function () { return val; }, set: function (v) { val = v === undefined || v === null ? '' : String(v); face(); } });
+  Object.defineProperty(root, 'disabled', { get: function () { return off; }, set: function (v) { off = !!v; btn.disabled = off; if (off) root.shut(); } });
+  root.setItems = function (next, v) { items = next; if (v !== undefined) val = String(v); else if (!current() && items.length) val = String(items[0].value); face(); };
+  face();
+  return root;
+}
+// A text field with the picker's list under it: free text stays allowed, the list only proposes.
+// The element has .value and .setItems(items); o.onenter(value) runs on Enter or on a pick.
+function combo(items, o) {
+  o = o || {};
+  var act = -1, shown = [];
+  var input = h('input', { class: 'pk-in', placeholder: o.placeholder, autocomplete: 'off', spellcheck: 'false', role: 'combobox' });
+  var chev = svg('M2.5 4.5 6 8l3.5-3.5'); chev.setAttribute('class', 'pk-chev');
+  var tog = h('button', { type: 'button', class: 'pk-tog', tabindex: '-1', 'aria-label': t('Show list') }, chev);
+  var list = h('div', { class: 'pk-list', role: 'listbox' }), pop = h('div', { class: 'pk-pop hide' }, list);
+  var root = h('div', { class: 'pk cb', style: o.style }, input, tog, pop);
+  function isOpen() { return !pop.classList.contains('hide'); }
+  function mark() {
+    Array.prototype.forEach.call(list.children, function (n, i) { n.classList.toggle('act', i === act); });
+    if (list.children[act] && list.children[act].scrollIntoView) list.children[act].scrollIntoView({ block: 'nearest' });
+  }
+  function draw(all) {
+    var q = all ? '' : input.value.trim().toLowerCase();
+    shown = items.filter(function (it) { return !q || (it.label + ' ' + (it.note || '')).toLowerCase().indexOf(q) >= 0; });
+    clear(list);
+    shown.forEach(function (it, i) {
+      list.appendChild(h('div', { class: 'pk-it', role: 'option', title: it.note || it.label,
+        onmousemove: function () { if (act !== i) { act = i; mark(); } }, onclick: function () { choose(it); } },
+        h('div', { class: 'pk-txt' }, h('div', { class: 'pk-name', text: it.label }), it.note ? h('div', { class: 'pk-note', text: it.note }) : null),
+        it.hint ? h('span', { class: 'pk-hint', text: it.hint }) : null));
+    });
+    act = -1;
+    if (!shown.length) root.shut();
+  }
+  function open(all) {
+    if (openPk && openPk !== root) openPk.shut();
+    openPk = root; pop.classList.remove('hide', 'up', 'right'); root.classList.add('open');
+    draw(all);
+    if (!isOpen()) return;
+    var r = pop.getBoundingClientRect(), b = input.getBoundingClientRect();
+    if (r.bottom > window.innerHeight - 8 && b.top > window.innerHeight - b.bottom) pop.classList.add('up');
+    if (r.right > document.documentElement.clientWidth - 8) pop.classList.add('right');
+  }
+  function choose(it) { input.value = it.value; root.shut(); input.focus(); if (o.onenter) o.onenter(it.value); }
+  root.shut = function () { pop.classList.add('hide'); root.classList.remove('open'); if (openPk === root) openPk = null; };
+  tog.addEventListener('click', function () { if (isOpen()) root.shut(); else { open(true); input.focus(); } });
+  input.addEventListener('input', function () { open(false); });
+  input.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (k === 'ArrowDown' || k === 'ArrowUp') {
+      e.preventDefault();
+      if (!isOpen()) { open(true); return; }
+      act = k === 'ArrowDown' ? Math.min(shown.length - 1, act + 1) : Math.max(0, act - 1); mark();
+    } else if (k === 'Enter') {
+      e.preventDefault();
+      if (isOpen() && shown[act]) choose(shown[act]); else { root.shut(); if (o.onenter) o.onenter(input.value); }
+    } else if (k === 'Escape' && isOpen()) { e.preventDefault(); root.shut(); }
+    else if (k === 'Tab') root.shut();
+  });
+  Object.defineProperty(root, 'value', { get: function () { return input.value; }, set: function (v) { input.value = v; } });
+  Object.defineProperty(root, 'placeholder', { set: function (v) { input.placeholder = v; } });
+  root.setItems = function (next) { items = next; };
+  return root;
+}
+// Free converter arguments are a choice made in config.json on the machine.
+function lockArgs(input) {
+  if (S.argsAllowed === false) { input.disabled = true; input.placeholder = t('Off ("allow_converter_args" in config.json)'); input.title = t('Free arguments for the converter are allowed only by "allow_converter_args": true in config.json on the machine (then restart).'); }
+  return input;
+}
+function folderOf(path) { var p = String(path).split(/[\\/]/); return p.length > 1 ? p[p.length - 2].replace(/^[^-]+(-[^-]+)*?--/, '') : ''; }
+function $(id) { return document.getElementById(id); }
+function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
+function gb(bytes) { return bytes == null ? '?' : (bytes / 1073741824).toFixed(bytes < 10737418240 ? 2 : 1) + ' ' + t('GiB'); }
+function toast(msg, isErr) {
+  var d = h('div', { class: isErr ? 'err' : '', text: msg });
+  $('toast').appendChild(d);
+  setTimeout(function () { d.remove(); }, isErr ? 9000 : 4000);
+}
+var token = localStorage.getItem('bc-token') || '';
+function api(method, path, body) {
+  var opt = { method: method, headers: { 'Authorization': 'Bearer ' + token } };
+  if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  return fetch('/api' + path, opt).then(function (r) {
+    if (r.status === 401) { showLogin(t('Token rejected.')); throw new Error(t('token rejected')); }
+    return r.text().then(function (t) {
+      var j = null;
+      try { j = t ? JSON.parse(t) : null; } catch (e) { j = { raw: t }; }
+      if (!r.ok) {
+        var m = j && (typeof j.error === 'string' ? j.error : j.error && j.error.message) || t || ('HTTP ' + r.status);
+        throw new Error(m);
+      }
+      return j;
+    });
+  });
+}
+function run(promise, okMsg) {
+  return promise.then(function (r) { if (okMsg) toast(okMsg); return r; }, function (e) { toast(e.message, true); throw e; });
+}
+// A destructive button asks twice in place: no browser dialog.
+function confirmButton(label, cls, action) {
+  var armed = false, timer = null;
+  var b = h('button', { class: cls, text: label, onclick: function () {
+    if (!armed) {
+      armed = true; b.textContent = t('Confirm?');
+      timer = setTimeout(function () { armed = false; b.textContent = label; }, 4000);
+    } else { clearTimeout(timer); armed = false; b.textContent = label; action(); }
+  } });
+  return b;
+}
+// The page follows the server's language once signed in; the button changes both.
+function setLanguage(code) { localStorage.setItem('bc-lang', code); location.reload(); }
+function syncLanguage() {
+  return api('GET', '/language').then(function (r) { if (r && r.language && r.language !== LANG) setLanguage(r.language); }, function () {});
+}
+(function () {
+  // Both languages are shown, the current one lit; each name is written in its own language.
+  var seg = $('langSeg');
+  seg.setAttribute('aria-label', 'Language / Langue');
+  [['en', 'EN', 'English'], ['fr', 'FR', 'Français']].forEach(function (l) {
+    var on = l[0] === LANG;
+    seg.appendChild(h('button', { type: 'button', class: on ? 'on' : '', title: l[2], 'aria-pressed': on ? 'true' : 'false', text: l[1], onclick: function () {
+      if (on) return;
+      if (!token) { setLanguage(l[0]); return; }
+      api('PUT', '/language', { language: l[0] }).then(function () { setLanguage(l[0]); }, function (e) { toast(e.message, true); });
+    } }));
+  });
+  $('tokhelp').textContent = t('Paste the access token (the "token" field of config.json on the PC).');
+  $('tok').placeholder = t('token'); $('tokok').textContent = t('Enter');
+}());
+function showLogin(msg) {
+  $('login').classList.remove('hide'); $('tokerr').textContent = msg || ''; $('tok').focus();
+}
+$('tokok').onclick = function () {
+  token = $('tok').value.trim(); localStorage.setItem('bc-token', token);
+  api('GET', '/status').then(function () { $('login').classList.add('hide'); $('tok').value = ''; show(tab); syncLanguage(); }, function () {});
+};
+$('tok').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('tokok').click(); });
+
+// ---------- state ----------
+var tab = location.hash.slice(1) || 'dash';
+var TABS = [['dash', t('Dashboard')], ['console', t('Console')], ['profiles', t('Profiles')], ['models', t('Models')], ['bench', t('Benchmark')], ['system', t('System')]];
+var S = { status: null, profiles: [], schema: null, packs: [], ggufs: [], logNext: 0, sel: null, dirty: false, jobView: null };
+var timers = [];
+function every(ms, fn) { fn(); timers.push(setInterval(function () { if (!document.hidden) fn(); }, ms)); }
+function show(name) {
+  tab = name; location.hash = name;
+  timers.forEach(clearInterval); timers = [];
+  clear($('nav'));
+  TABS.forEach(function (t) { $('nav').appendChild(h('button', { class: t[0] === name ? 'on' : '', text: t[1], onclick: function () { show(t[0]); } })); });
+  var m = clear($('main'));
+  $('consoleHost').classList.toggle('hide', name !== 'console'); $('main').classList.toggle('hide', name === 'console');
+  ({ bench: viewBench, console: viewConsole, dash: viewDash, profiles: viewProfiles, models: viewModels, system: viewSystem })[name](m);
+}
+function phaseInfo(st) {
+  var b = st.basalt, hl = st.health;
+  if (b.phase === 'stopping') return [t('Stopping…'), 'warn'];
+  if (b.phase === 'stopped' && !hl) return [t('Stopped'), ''];
+  if (!hl) return [t('Starting…'), 'warn'];
+  var pct = hl.load && hl.load.percent;
+  var label = hl.loaded ? t('Ready') : (pct != null ? t('Loading {pct}%', { pct: Math.round(pct) }) : t('Server up, model not loaded'));
+  if (b.phase === 'stopped') label = t('{label} (unsupervised)', { label: label });
+  return [label, hl.loaded ? 'ok' : 'warn'];
+}
+function pollBadge() {
+  api('GET', '/status').then(function (st) {
+    S.status = st;
+    var p = phaseInfo(st), b = $('badge');
+    b.textContent = p[0]; b.className = 'pill ' + p[1];
+    if (S.onStatus) S.onStatus(st);
+  }, function () {});
+}
+setInterval(function () { if (!document.hidden && token) pollBadge(); }, 2000);
+
+// ---------- console ----------
+// Basalt's own console, relayed by Basalt Control on its own port with the key added: kept alive across tabs, so a chat
+// or a benchmark goes on while another tab shows.
+var con = { up: null, at: 0 };
+function viewConsole() {
+  var host = $('consoleHost'), up = !!(S.status && S.status.health);
+  host.style.top = document.querySelector('header').offsetHeight + 'px';
+  // Made again when Basalt started or stopped meanwhile, and before the session ends (12 h).
+  if (host.querySelector('iframe') && con.up === up && Date.now() - con.at < 11 * 3600 * 1000) return;
+  clear(host).appendChild(h('div', { class: 'dim', style: 'padding:20px', text: t('Opening the console…') }));
+  api('POST', '/console/session').then(function (r) {
+    con.up = up; con.at = Date.now();
+    clear(host).appendChild(h('iframe', { src: location.protocol + '//' + location.hostname + ':' + r.port + '/', title: t('Basalt console'), allow: 'clipboard-write' }));
+  }, function (e) { clear(host).appendChild(h('div', { class: 'err', style: 'padding:20px', text: e.message })); });
+}
+
+// ---------- bench ----------
+// The same requests sent to several profiles in turn: speeds, answers side by side, and checks on the code of the built-in tasks.
+function viewBench(m) {
+  var setup = h('div', { class: 'card' }, h('h2', { text: t('Compare profiles on the same requests') })), setupBody = h('div');
+  var resCard = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Results') })), resBody = h('div', null, h('div', { class: 'dim', text: t('No results shown.') }));
+  // The marks of a run in one card, what each request gave in the next.
+  var detCard = h('div', { class: 'card hide', style: 'margin-top:14px' }, h('h2', { text: t('Details by request') })), detBody = h('div');
+  var histCard = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Past benchmarks') })), histBody = h('div');
+  setup.appendChild(setupBody); resCard.appendChild(resBody); detCard.appendChild(detBody); histCard.appendChild(histBody);
+  add(m, [setup, resCard, detCard, histCard]);
+  var pick = {}, tsel = {}, ssel = {}, open = {}, full = null, shown = null, lastDrawn = '', lastHist = '', wasBusy = false, runTests, custom, goBtn, limit, suiteBox = h('div');
+
+  // Public benchmarks: fetched once from Hugging Face, then run like the other requests.
+  function drawSuites(suites) {
+    clear(suiteBox);
+    suites.forEach(function (s) {
+      var c = h('input', { type: 'checkbox', checked: !!ssel[s.id] && s.present, disabled: !s.present, onchange: function () { ssel[s.id] = c.checked; } });
+      var line = h('label', { class: 'row', style: 'gap:6px;margin-top:4px', title: t('Source: {dataset}', { dataset: s.dataset }) }, c, h('span', { text: s.title }), h('span', { class: 'pill', text: s.problems === 1 ? t('{n} problem', { n: s.problems }) : t('{n} problems', { n: s.problems }) }));
+      if (!s.present) line.appendChild(h('button', { class: 'small', text: t('Download the set'), onclick: function (e) {
+        e.preventDefault(); var b = e.target; b.disabled = true; b.textContent = t('Downloading…');
+        run(api('POST', '/bench/suites/' + s.id), t('Test set downloaded')).then(function () { return api('GET', '/bench'); }).then(function (r) { drawSuites(r.suites); }, function () { b.disabled = false; b.textContent = t('Download the set'); });
+      } }));
+      suiteBox.appendChild(line);
+    });
+  }
+
+  function drawSetup(profiles, tasks, suites, codeAllowed) {
+    clear(setupBody);
+    tasks.forEach(function (t) { tsel[t.id] = true; });
+    var pl = h('div', { class: 'row' });
+    profiles.forEach(function (p) {
+      var c = h('input', { type: 'checkbox', onchange: function () { pick[p.id] = c.checked; } });
+      // Not a .row: side by side, the rule that spaces stacked rows would push every label but the first down.
+      pl.appendChild(h('label', { style: 'display:inline-flex;align-items:center;gap:6px;margin-right:14px' }, c, h('span', { text: p.name })));
+    });
+    var tl = h('div');
+    tasks.forEach(function (task) {
+      var c = h('input', { type: 'checkbox', checked: true, onchange: function () { tsel[task.id] = c.checked; } });
+      tl.appendChild(h('label', { class: 'row', style: 'gap:6px;margin-top:4px', title: task.prompt }, c, h('span', { text: task.title }), h('span', { class: 'pill ' + (task.has_test ? 'ok' : ''), text: task.has_test ? t('with tests') : t('no tests') })));
+    });
+    custom = h('textarea', { rows: 3, placeholder: t('Custom request, sent as is to every profile (optional, no automatic test)') });
+    runTests = h('input', { type: 'checkbox', checked: codeAllowed, disabled: !codeAllowed });
+    limit = h('input', { type: 'number', min: '1', placeholder: t('all'), style: 'width:90px' });
+    drawSuites(suites);
+    goBtn = h('button', { class: 'primary', text: t('Run the benchmark'), onclick: function () {
+      var ids = profiles.filter(function (p) { return pick[p.id]; }).map(function (p) { return p.id; });
+      var tids = tasks.filter(function (t) { return tsel[t.id]; }).map(function (t) { return t.id; });
+      var sids = Object.keys(ssel).filter(function (k) { return ssel[k]; });
+      run(api('POST', '/bench', { profile_ids: ids, task_ids: tids, custom_prompt: custom.value, run_tests: runTests.checked, suites: sids, limit: parseInt(limit.value, 10) || null }), t('Benchmark started')).then(function () { shown = null; poll(); }, function () {});
+    } });
+    add(setupBody, [h('div', { class: 'dim', style: 'margin-bottom:6px', text: t('Profiles to compare (loaded one after the other)') }), pl,
+      h('div', { class: 'dim', style: 'margin:12px 0 2px', text: t('Requests are sent at temperature 0 to limit randomness (two runs may still differ slightly)') }), tl,
+      h('div', { style: 'margin-top:10px' }, custom),
+      h('div', { class: 'dim', style: 'margin:12px 0 2px', text: t('Public benchmarks. EvalPlus (Python code): a problem passes when the code passes all its tests. BFCL (tool calls): passes when the calls are the expected ones; nothing is executed there. Full sets take a long time: about an hour per profile for EvalPlus.') }), suiteBox,
+      h('label', { class: 'row', style: 'gap:6px;margin-top:6px' }, h('span', { class: 'dim', text: t('Problems per set') }), limit, h('span', { class: 'dim', text: t('(empty: all; the first ones are taken; for BFCL, per category)') })),
+      h('label', { class: 'row', style: 'gap:6px;margin-top:10px' }, runTests, h('span', { text: t('Run the tests on the code in the answers (the code written by the model is executed on this PC, in a separate folder)') })),
+      codeAllowed ? null : h('div', { class: 'dim', style: 'margin-top:4px;font-size:12.5px', text: t('Turned off: running code written by a model is allowed only by "allow_code_tests": true in config.json on the machine (then restart). Without it, code benchmarks measure speed only; tool-call checks still work.') }),
+      h('div', { class: 'row', style: 'margin-top:12px' }, goBtn, h('span', { class: 'dim', text: t('The running model is stopped during the benchmark, then its profile is restarted at the end.') }))]);
+  }
+
+
+  // ---------- the summary of a run ----------
+  // Three marks out of 100 for each profile, and a score that weighs them. Code and tools are pass rates (the mean of
+  // the rates of their benchmarks, so a large benchmark does not drown a small one); speed is the time taken to answer
+  // a request, against the fastest profile of the run, on the requests every profile answered.
+  var weights;
+  try { weights = JSON.parse(localStorage.getItem('bc-bench-weights')) || null; } catch (e) { weights = null; }
+  if (!weights || ['code', 'tools', 'speed'].some(function (k) { return typeof weights[k] !== 'number'; })) weights = { code: 40, tools: 40, speed: 20 };
+  ['code', 'tools', 'speed'].forEach(function (k) { weights[k] = Math.max(0, Math.min(100, Math.round(weights[k] / 5) * 5)); });
+  if (weights.code + weights.tools + weights.speed === 0) weights = { code: 40, tools: 40, speed: 20 };
+  // Half-width of the 95% Wilson interval of a pass rate p seen on n problems, in points.
+  function margin(p, n) {
+    if (!n) return null;
+    var z = 1.96, d = 1 + z * z / n;
+    return 100 * z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+  }
+  function drawScores(r, groups, box) {
+    clear(box);
+    var cols = r.columns.filter(function (c) { return !c.error && c.cells.length; });
+    if (r.status === 'running' || !cols.length) return;
+    var done = function (x) { return x && !x.error; }, pass = function (x) { return done(x) && x.tests_total != null && x.tests_ok === x.tests_total; };
+    // Problems with a verdict, by family: each benchmark is a group. The requests outside the benchmarks count
+    // for speed only: every model passes them, so they would only flatten the quality marks.
+    var fam = { code: [], tools: [] }, longOnes = [];
+    groups.forEach(function (g) {
+      if (g.suite) fam[/BFCL/.test(g.suite) ? 'tools' : 'code'].push(g.items.map(function (it) { return it.i; }));
+      else longOnes.push(g.i);
+    });
+    var common = r.tasks.map(function (_, i) { return i; }).filter(function (i) { return cols.every(function (c) { return done(c.cells[i]); }); });
+    var stats = cols.map(function (c) {
+      var s = { c: c };
+      ['code', 'tools'].forEach(function (k) {
+        var rates = [], n = 0;
+        fam[k].forEach(function (idx) {
+          var judged = idx.filter(function (i) { return done(c.cells[i]) && c.cells[i].tests_total != null; });
+          if (!judged.length) return;
+          rates.push(judged.filter(function (i) { return pass(c.cells[i]); }).length / judged.length); n += judged.length;
+        });
+        s[k] = rates.length ? rates.reduce(function (a, b) { return a + b; }, 0) / rates.length : null; s[k + 'N'] = n;
+      });
+      var sec = 0; common.forEach(function (i) { sec += c.cells[i].seconds; });
+      s.perReq = common.length ? sec / common.length : null;
+      var tok = 0, think = 0, all = 0, okN = 0, n = 0;
+      c.cells.forEach(function (x) { if (!done(x)) return; n++; tok += x.output_tokens; think += x.thinking_tokens; all += x.seconds; if (pass(x)) okN++; });
+      s.think = tok ? 100 * think / tok : null; s.tokReq = n ? tok / n : null; s.perMin = all ? okN / (all / 60) : null;
+      // Tokens written over the time spent writing them, on the long answers.
+      var lt = 0, ls = 0; longOnes.forEach(function (i) { var x = c.cells[i]; if (done(x) && x.tok_s) { lt += x.output_tokens; ls += x.output_tokens / x.tok_s; } });
+      s.longTok = ls ? lt / ls : null;
+      return s;
+    });
+    var fastest = Math.min.apply(null, stats.map(function (s) { return s.perReq == null ? Infinity : s.perReq; }));
+    stats.forEach(function (s) { s.speed = s.perReq ? 100 * fastest / s.perReq : null; });
+    function total(s) {
+      var sum = 0, w = 0;
+      [['code', s.code == null ? null : 100 * s.code], ['tools', s.tools == null ? null : 100 * s.tools], ['speed', s.speed]].forEach(function (p) { if (p[1] != null && weights[p[0]] > 0) { sum += weights[p[0]] * p[1]; w += weights[p[0]]; } });
+      return w ? sum / w : null;
+    }
+    // Ranked by the score: the place shows beside each name, the columns keep the order of the run.
+    var totals = stats.map(total), order = totals.map(function (v, i) { return [v, i]; }).filter(function (p) { return p[0] != null; }).sort(function (x, y) { return y[0] - x[0]; }), place = {};
+    order.forEach(function (p, k) { place[p[1]] = k + 1; });
+    var tb = h('table', { class: 'score', style: 'margin-top:6px' }), hr = h('tr', null, h('th'));
+    stats.forEach(function (s, i) {
+      hr.appendChild(h('th', null, h('span', { text: s.c.profile }), place[i] && order.length > 1 ? h('span', { class: 'pill ' + (place[i] === 1 ? 'ok' : ''), style: 'margin-left:8px;font-size:11.5px;padding:1px 8px', text: '#' + place[i] }) : null));
+    });
+    tb.appendChild(hr);
+    // values: one per profile (null: nothing to show); best: 'max', 'min' or none; bar: the value on a 0-100 scale, drawn under it.
+    function line(label, hint, values, show, best, big, bar) {
+      var nums = values.filter(function (v) { return v != null; }), top = !best || nums.length < 2 ? null : (best === 'max' ? Math.max : Math.min).apply(null, nums);
+      var tr = h('tr', null, h('td', { title: hint }, h('div', { style: big ? 'font-weight:600' : '', text: label }), hint && big ? h('div', { class: 'dim', style: 'font-size:12px', text: hint }) : null));
+      values.forEach(function (v, i) {
+        var isTop = top != null && v != null && Math.abs(v - top) < 1e-9, td = h('td', { title: hint });
+        if (v == null) td.appendChild(h('span', { class: 'dim', text: '—' }));
+        else {
+          td.appendChild(h('span', { class: isTop ? 'ok' : '', style: (big ? 'font-size:24px;' : '') + (isTop || big ? 'font-weight:600' : ''), text: show(v, stats[i]) }));
+          if (bar) td.appendChild(h('div', { style: 'margin-top:4px;height:' + (big ? 6 : 4) + 'px;max-width:220px;border-radius:3px;background:var(--line);overflow:hidden' },
+            h('div', { style: 'height:100%;border-radius:3px;width:' + Math.max(0, Math.min(100, bar(v))).toFixed(1) + '%;background:var(' + (isTop ? '--ok' : '--accent') + ');opacity:' + (isTop ? '1' : '.75') })));
+        }
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    }
+    var pct = function (k) { return function (v, s) { var m = margin(v, s[k + 'N']); return (100 * v).toFixed(1) + '%' + (m != null ? ' ± ' + m.toFixed(0) : ''); }; };
+    var same = function (v) { return v; }, hundred = function (v) { return 100 * v; };
+    line(t('Overall score'), t('out of 100, from the three marks below and the weights'), totals, function (v) { return v.toFixed(1); }, 'max', true, same);
+    line(t('Code quality'), t('Mean pass rate of the code benchmarks (HumanEval+, MBPP+). ± is the 95% margin for the number of problems run: a gap smaller than it may be chance.'), stats.map(function (s) { return s.code; }), pct('code'), 'max', false, hundred);
+    line(t('Tool-call quality'), t('Mean pass rate of the BFCL categories. ± is the 95% margin for the number of problems run: a gap smaller than it may be chance.'), stats.map(function (s) { return s.tools; }), pct('tools'), 'max', false, hundred);
+    line(t('Speed'), t('100 for the fastest profile of this run; the others in proportion to their time per request, thinking included.'), stats.map(function (s) { return s.speed; }), function (v, s) { return v.toFixed(0) + ' · ' + t('{s} s per request', { s: s.perReq.toFixed(1) }); }, 'max', false, same);
+    line(t('Throughput on long answers'), t('Tokens per second on the requests outside the benchmarks, whose answers run to thousands of tokens.'), stats.map(function (s) { return s.longTok; }), function (v) { return t('{n} tok/s', { n: v.toFixed(0) }); }, 'max');
+    line(t('Problems passed per minute'), t('Problems passed over the minutes spent generating.'), stats.map(function (s) { return s.perMin; }), function (v) { return v.toFixed(1); }, 'max');
+    line(t('Share of thinking'), t('Part of the output tokens spent thinking before the answer.'), stats.map(function (s) { return s.think; }), function (v) { return v.toFixed(0) + '%'; }, null);
+    line(t('Tokens per request'), t('Output tokens per request on average, thinking included.'), stats.map(function (s) { return s.tokReq; }), function (v) { return v.toFixed(0); }, null);
+    // The weights: a few ready-made choices, then each weight by steps; the bar shows the share each one ends up with.
+    function setWeights(w) { weights = { code: w.code, tools: w.tools, speed: w.speed }; localStorage.setItem('bc-bench-weights', JSON.stringify(weights)); drawScores(r, groups, box); }
+    var parts = [['code', t('Code'), '#f0803c'], ['tools', t('Tools'), '#6aa9ff'], ['speed', t('Speed'), '#b58cf0']];
+    // Shares in whole percent that add up to 100: the leftover points go to the largest remainders.
+    var sumW = weights.code + weights.tools + weights.speed, shares = {}, left = 100;
+    var exact = ['code', 'tools', 'speed'].map(function (k) { var x = sumW ? 100 * weights[k] / sumW : 0; shares[k] = Math.floor(x); left -= shares[k]; return [x - Math.floor(x), k]; }).sort(function (x, y) { return y[0] - x[0]; });
+    if (sumW) exact.slice(0, left).forEach(function (p) { shares[p[1]]++; });
+    var share = function (k) { return shares[k]; };
+    var presets = h('div', { class: 'seg', role: 'group' });
+    [[t('Balanced'), 40, 40, 20], [t('Code first'), 60, 20, 20], [t('Tools first'), 20, 60, 20], [t('Quality only'), 50, 50, 0], [t('Speed first'), 25, 25, 50]].forEach(function (p) {
+      var on = weights.code === p[1] && weights.tools === p[2] && weights.speed === p[3];
+      presets.appendChild(h('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': on ? 'true' : 'false', title: t('Code {a}% · Tools {b}% · Speed {c}%', { a: p[1], b: p[2], c: p[3] }), text: p[0], onclick: function () { if (!on) setWeights({ code: p[1], tools: p[2], speed: p[3] }); } }));
+    });
+    var bar = h('div', { style: 'display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line);margin-top:20px;max-width:640px' });
+    var legend = h('div', { class: 'legend' });
+    parts.forEach(function (p) {
+      var k = p[0];
+      if (weights[k] > 0) bar.appendChild(h('div', { title: p[1] + ' ' + share(k) + '%', style: 'height:100%;flex:' + weights[k] + ' 0 0;background:' + p[2] }));
+      var step = function (d) { return function () { var w = { code: weights.code, tools: weights.tools, speed: weights.speed }; w[k] = Math.max(0, Math.min(100, w[k] + d)); if (w.code + w.tools + w.speed > 0) setWeights(w); }; };
+      var lone = sumW - weights[k] === 0;
+      legend.appendChild(h('div', null,
+        h('span', { style: 'width:10px;height:10px;border-radius:50%;display:inline-block;background:' + p[2] }), h('span', { text: p[1] }),
+        h('span', { class: 'mono', style: 'min-width:44px;text-align:right;font-weight:600;margin-right:4px', text: share(k) + '%' }),
+        h('button', { type: 'button', class: 'small', title: t('Less weight'), 'aria-label': t('Less weight') + ': ' + p[1], disabled: weights[k] <= 0 || (lone && weights[k] <= 10), text: '−', onclick: step(-10) }),
+        h('button', { type: 'button', class: 'small', title: t('More weight'), 'aria-label': t('More weight') + ': ' + p[1], disabled: weights[k] >= 100, text: '+', onclick: step(10) })));
+    });
+    var tune = h('div', { class: 'tune' },
+      h('div', { class: 'row', style: 'gap:14px' }, h('span', { style: 'font-weight:600', text: t('What the score favours') }), presets), bar, legend);
+    add(box, [tb, tune,
+      h('div', { class: 'dim', style: 'margin-top:16px;font-size:12.5px', text: t('A single score hides trade-offs: read the three marks too, and set the weights to what matters to you. Speed is relative to the profiles of this run, so scores of different runs do not compare.') })]);
+  }
+
+  function drawRun(r) {
+    var key = JSON.stringify(r); if (key === lastDrawn) return; lastDrawn = key;
+    clear(resBody);
+    var st = { running: [t('Running'), 'warn'], done: [t('Done'), 'ok'], cancelled: [t('Cancelled'), 'err'] }[r.status] || [r.status, ''];
+    var head = h('div', { class: 'row' }, h('span', { class: 'pill ' + st[1], text: st[0] }), h('span', { class: 'dim', text: new Date(r.started * 1000).toLocaleString(LOCALE) }), r.step ? h('span', { text: r.step }) : null);
+    if (r.status === 'running') head.appendChild(h('button', { class: 'small danger', text: t('Cancel'), onclick: function () { run(api('POST', '/bench/cancel'), t('Cancellation requested: the current request finishes first')); } }));
+    resBody.appendChild(head);
+    clear(detBody); detCard.classList.toggle('hide', !r.columns.length);
+    if (!r.columns.length) return;
+    var scoreBox = h('div', { style: 'margin-top:10px' }); resBody.appendChild(scoreBox);
+    var tb = h('table'), hr = h('tr', null, h('th', { text: t('Request') }));
+    r.columns.forEach(function (c) {
+      hr.appendChild(h('th', null, h('div', { text: c.profile }), h('div', { class: 'dim', style: 'font-weight:400', text: c.error ? '' : (c.model || '…') + (c.load_seconds != null ? ' · ' + t('loaded in {s} s', { s: c.load_seconds.toFixed(0) }) : '') }),
+        c.error ? h('div', { class: 'err', style: 'font-weight:400', text: '✘ ' + c.error }) : null));
+    });
+    tb.appendChild(hr);
+    function taskRow(task, i, sub) {
+      var row = h('tr', { style: 'cursor:pointer', title: t('Click to read the answers side by side'), onclick: function () {
+        open[task.id] = !open[task.id]; lastDrawn = ''; drawRun(r);
+        // The poll carries no answer: the whole run is read when a row opens.
+        if (open[task.id]) api('GET', '/bench/' + r.id).then(function (whole) { full = whole; lastDrawn = ''; drawRun(r); }, function () {});
+      } }, h('td', { style: sub ? 'padding-left:26px' : '' }, h('div', { class: sub ? 'mono' : '', text: (open[task.id] ? '▾ ' : '▸ ') + task.title }), sub ? null : h('div', { class: 'dim', text: task.has_test ? t('with tests') : t('no tests') })));
+      r.columns.forEach(function (c) {
+        var x = c.cells[i], td = h('td');
+        if (!x) td.appendChild(h('span', { class: 'dim', text: c.error ? '—' : '…' }));
+        else if (x.error) td.appendChild(h('div', { class: 'err', text: '✘ ' + x.error }));
+        else {
+          add(td, [sub ? null : h('div', null, h('span', { style: 'font-size:18px;font-weight:600', text: x.tok_s != null ? x.tok_s.toFixed(0) : '?' }), h('span', { class: 'dim', text: ' tok/s' })),
+            h('div', { class: 'dim', text: (sub ? (x.tok_s != null ? x.tok_s.toFixed(0) + ' tok/s · ' : '') : '') + t('{n} tokens, {think} of them thinking', { n: x.output_tokens, think: x.thinking_tokens }) + ' · ' + x.seconds.toFixed(1) + ' s' + (x.draft_accept_pct != null ? ' · ' + t('drafts {pct}%', { pct: x.draft_accept_pct.toFixed(0) }) : '') + (x.finish === 'length' ? ' · ' + t('cut at the limit') : '') }),
+            x.tests_total != null ? h('div', { style: 'margin-top:4px' }, h('span', { class: 'pill ' + (x.tests_ok === x.tests_total ? 'ok' : x.tests_ok * 2 >= x.tests_total ? 'warn' : 'err'), text: sub ? (x.tests_ok === x.tests_total ? t('passed') : t('failed')) : t('tests {ok}/{total}', { ok: x.tests_ok, total: x.tests_total }) })) : null,
+            x.test_note ? h('div', { class: 'err', style: 'margin-top:4px', text: x.test_note }) : null]);
+        }
+        row.appendChild(td);
+      });
+      tb.appendChild(row);
+      if (open[task.id]) {
+        var same = full && full.id === r.id;
+        var d = h('tr', null, h('td', { class: 'dim', style: 'vertical-align:top;white-space:pre-wrap;max-width:260px', text: task.prompt || (same && full.tasks[i] ? full.tasks[i].prompt : '…') }));
+        r.columns.forEach(function (c, ci) {
+          var x = c.cells[i], fx = same && full.columns[ci] && full.columns[ci].cells[i];
+          d.appendChild(h('td', { style: 'vertical-align:top' }, h('pre', { style: 'margin:0;max-height:480px;overflow:auto;white-space:pre-wrap;font-size:12px', text: x ? (x.answer || (fx && fx.answer) || x.error || '…') : '' })));
+        });
+        tb.appendChild(d);
+      }
+    }
+    var passed = function (x) { return x && !x.error && x.tests_total != null && x.tests_ok === x.tests_total; };
+    function suiteRows(g) {
+      var key = 'suite:' + g.suite;
+      var row = h('tr', { style: 'cursor:pointer', title: t('Click to see the problems'), onclick: function () { open[key] = !open[key]; lastDrawn = ''; drawRun(r); } },
+        h('td', null, h('div', { text: (open[key] ? '▾ ' : '▸ ') + g.suite }), h('div', { class: 'dim', text: g.items.length === 1 ? t('{n} problem', { n: g.items.length }) : t('{n} problems', { n: g.items.length }) })));
+      // The best pass rate of the line is lit, once every profile has run all of it.
+      var rates = r.columns.map(function (c) { var n = 0, ok = 0; g.items.forEach(function (it) { var x = c.cells[it.i]; if (!x) return; n++; if (passed(x)) ok++; }); return n === g.items.length ? ok / n : null; });
+      var known = rates.filter(function (v) { return v != null; }), bestRate = known.length > 1 && Math.min.apply(null, known) < Math.max.apply(null, known) ? Math.max.apply(null, known) : null;
+      r.columns.forEach(function (c, ci) {
+        var done = 0, ok = 0, tok = 0, sec = 0, wall = 0;
+        g.items.forEach(function (it) { var x = c.cells[it.i]; if (!x) return; done++; if (passed(x)) ok++; wall += x.seconds; if (x.tok_s) { tok += x.output_tokens; sec += x.output_tokens / x.tok_s; } });
+        var td = h('td'), lit = bestRate != null && rates[ci] === bestRate;
+        if (!done) td.appendChild(h('span', { class: 'dim', text: c.error ? '—' : '…' }));
+        else add(td, [h('div', null, h('span', { class: lit ? 'ok' : '', style: 'font-size:18px;font-weight:600', text: t('{pct}%', { pct: (100 * ok / done).toFixed(1) }) }), h('span', { class: 'dim', text: ' ' + (done < g.items.length ? t('passed ({ok}/{done} so far, out of {total})', { ok: ok, done: done, total: g.items.length }) : t('passed ({ok}/{done})', { ok: ok, done: done })) })),
+          h('div', { class: 'dim', text: (sec ? t('{n} tok/s on average', { n: (tok / sec).toFixed(0) }) + ' · ' : '') + t('{n} min of generation', { n: (wall / 60).toFixed(1) }) })]);
+        row.appendChild(td);
+      });
+      tb.appendChild(row);
+      if (!open[key]) return;
+      var all = !!open[key + ':all'], shownItems = g.items.filter(function (it) { return all || r.columns.some(function (c) { var x = c.cells[it.i]; return x && !passed(x); }); });
+      tb.appendChild(h('tr', null, h('td', { colspan: String(r.columns.length + 1), class: 'dim', style: 'padding-left:26px' }, h('span', { text: (all ? t('All problems.') : shownItems.length === 1 ? t('{n} problem failed on at least one profile.', { n: shownItems.length }) : t('{n} problems failed on at least one profile.', { n: shownItems.length })) + ' ' }),
+        h('button', { class: 'small', text: all ? t('Failures only') : t('Show all'), onclick: function () { open[key + ':all'] = !all; lastDrawn = ''; drawRun(r); } }))));
+      shownItems.forEach(function (it) { taskRow(it.task, it.i, true); });
+    }
+    var groups = [], byName = {};
+    r.tasks.forEach(function (task, i) {
+      if (!task.suite) { groups.push({ task: task, i: i }); return; }
+      if (!byName[task.suite]) { byName[task.suite] = { suite: task.suite, items: [] }; groups.push(byName[task.suite]); }
+      byName[task.suite].items.push({ task: task, i: i });
+    });
+    groups.forEach(function (g) { if (g.suite) suiteRows(g); else taskRow(g.task, g.i, false); });
+    // The benchmarks have their own line each: this one sums up the other requests.
+    var plain = function (x, i) { return r.tasks[i] && !r.tasks[i].suite; };
+    var sum = h('tr', null, h('td', { style: 'font-weight:600', text: groups.some(function (g) { return g.suite; }) ? t('All requests outside the benchmarks') : t('Overall') }));
+    r.columns.forEach(function (c) {
+      var mineCells = c.cells.filter(plain), s = mineCells.filter(function (x) { return x.tok_s != null; }), tok = 0, sec = 0, ok = 0, tot = 0;
+      mineCells.forEach(function (x) { if (x.tests_total != null) { ok += x.tests_ok; tot += x.tests_total; } });
+      // Tokens written over the time spent writing them: a long answer weighs more than a short one.
+      s.forEach(function (x) { tok += x.output_tokens; sec += x.output_tokens / x.tok_s; });
+      sum.appendChild(h('td', { style: 'font-weight:600', text: s.length ? t('{n} tok/s on average', { n: (tok / sec).toFixed(0) }) + (tot ? ' · ' + t('tests {ok}/{total}', { ok: ok, total: tot }) : '') : '—' }));
+    });
+    if (groups.some(function (g) { return !g.suite; })) tb.appendChild(sum);
+    detBody.appendChild(tb);
+    drawScores(r, groups, scoreBox);
+  }
+
+  function drawHist(runs) {
+    var key = JSON.stringify(runs); if (key === lastHist) return; lastHist = key;
+    clear(histBody);
+    if (!runs.length) { histBody.appendChild(h('div', { class: 'dim', text: t('None yet.') })); return; }
+    var tb = h('table', null, h('tr', null, h('th', { text: t('Date') }), h('th', { text: t('Profiles') }), h('th', { class: 'num', text: t('Requests') }), h('th')));
+    runs.forEach(function (r) {
+      tb.appendChild(h('tr', null, h('td', { text: new Date(r.started * 1000).toLocaleString(LOCALE) + (r.status === 'cancelled' ? ' ' + t('(cancelled)') : '') }), h('td', { text: r.profiles.join(' · ') }), h('td', { class: 'num', text: String(r.tasks) }),
+        h('td', { class: 'num' }, h('button', { class: 'small', text: t('View'), onclick: function () { api('GET', '/bench/' + r.id).then(function (whole) { full = whole; shown = r.id; open = {}; lastDrawn = ''; drawRun(whole); }, function (e) { toast(e.message, true); }); } }), ' ',
+          confirmButton(t('Delete'), 'small danger', function () { run(api('DELETE', '/bench/' + r.id), t('Deleted')).then(poll, function () {}); }))));
+    });
+    histBody.appendChild(tb);
+  }
+
+  function poll() {
+    api('GET', '/bench').then(function (r) {
+      if (goBtn) goBtn.disabled = r.busy;
+      if (r.current && (r.busy || wasBusy || shown === null)) { shown = r.current.id; drawRun(r.current); }
+      wasBusy = r.busy;
+      drawHist(r.runs);
+    }, function () {});
+  }
+  Promise.all([api('GET', '/profiles'), api('GET', '/bench')]).then(function (a) { drawSetup(a[0], a[1].tasks, a[1].suites, a[1].code_tests_allowed !== false); every(2000, poll); }, function (e) { toast(e.message, true); });
+}
+
+// ---------- dashboard ----------
+function viewDash(m) {
+  var state = h('div', { class: 'card' }, h('h2', { text: t('Basalt server') }));
+  var stLine = h('div', { class: 'row' }), stInfo = h('div', { class: 'dim', style: 'margin-top:8px' });
+  var sel = picker([], '', { style: 'min-width:240px', placeholder: t('(no profile)') });
+  var bStart = h('button', { class: 'primary', text: t('Start'), onclick: function () {
+    if (!sel.value) return toast(t('Create a profile first (Profiles tab).'), true);
+    run(api('POST', '/start', { profile_id: sel.value }), t('Start requested')).then(pollBadge, function () {});
+  } });
+  var bStop = h('button', { text: t('Stop'), onclick: function () {
+    bStop.disabled = true;
+    run(api('POST', '/stop'), null).then(function (r) { toast(r.status); pollBadge(); }, function () {});
+  } });
+  var consoleLink = h('a', { target: '_blank', rel: 'noopener', class: 'hide', style: 'color:var(--accent)', text: t('Open the Basalt console ↗') });
+  add(state, [stLine, h('div', { class: 'row' }, sel, bStart, bStop, consoleLink), stInfo]);
+
+  var gpu = h('div', { class: 'card' }, h('h2', { text: t('Machine') })), gpuBody = h('div');
+  gpu.appendChild(gpuBody);
+  var mods = h('div', { class: 'card' }, h('h2', { text: t('Server models') })), modsBody = h('div', { class: 'dim', text: t('Server stopped.') });
+  mods.appendChild(modsBody);
+  var log = h('pre', { class: 'log' });
+  var logCard = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Basalt log') }), log);
+  add(m, [h('div', { class: 'grid' }, state, gpu, mods), logCard]);
+
+  api('GET', '/profiles').then(function (list) {
+    S.profiles = list;
+    var cur = S.status && S.status.basalt.profile_id;
+    sel.setItems(list.map(function (p) {
+      var first = p.models[0], n = p.models.length;
+      return { value: p.id, label: p.name, note: first ? (first.alias || first.model.split(/[\\/]/).pop()) + (n > 1 ? ' + ' + t('{n} more', { n: n - 1 }) : '') : t('no model') };
+    }), cur && list.some(function (p) { return p.id === cur; }) ? cur : undefined);
+  }, function () {});
+
+  function meter(label, used, total, unit, extra) {
+    var pct = total ? Math.min(100, used / total * 100) : 0;
+    return [h('div', { class: 'kv' }, h('span', { text: label }), h('span', { class: 'mono', text: used + ' / ' + total + ' ' + unit + (extra || '') })),
+      h('div', { class: 'bar' }, h('i', { style: 'width:' + pct + '%' }))];
+  }
+  S.onStatus = function (st) {
+    var b = st.basalt, p = phaseInfo(st), running = b.phase !== 'stopped' || !!st.health;
+    clear(stLine);
+    add(stLine, [h('span', { class: 'pill ' + p[1], text: p[0] }), b.profile && b.phase !== 'stopped' ? h('span', { text: t('profile "{name}"', { name: b.profile }) }) : null,
+      b.pid ? h('span', { class: 'dim mono', text: 'pid ' + b.pid }) : null]);
+    bStart.disabled = running; sel.disabled = running; bStop.disabled = !running || b.phase === 'stopping';
+    stInfo.textContent = b.phase === 'stopped' && b.last_exit ? t('Last exit: {reason}', { reason: b.last_exit }) : '';
+    if (b.phase === 'running' && b.uses_key && st.health) {
+      consoleLink.href = 'http://' + location.hostname + ':' + st.basalt_port + '/'; consoleLink.classList.remove('hide');
+    } else consoleLink.classList.add('hide');
+    clear(gpuBody);
+    (st.live.gpus || []).forEach(function (g) {
+      add(gpuBody, [h('div', { class: 'dim', text: g.name }), meter('VRAM', g.mem_used_mib, g.mem_total_mib, t('MiB')),
+        h('div', { class: 'kv', style: 'margin-bottom:10px' }, h('span', { text: t('Load {pct}%', { pct: g.util_pct }) }), h('span', { text: g.temp_c + ' °C · ' + Math.round(g.power_w) + ' W' }))]);
+    });
+    if (!(st.live.gpus || []).length) add(gpuBody, h('div', { class: 'warn', text: t('nvidia-smi is not responding.') }));
+    add(gpuBody, meter('RAM', st.live.ram_used_mib, st.live.ram_total_mib, t('MiB')));
+    var others = (st.live.gpu_apps || []).filter(function (n) { return !/^basalt/i.test(n); });
+    var engines = others.filter(function (n) { return /llama|ollama|lm-?studio|koboldcpp/i.test(n); });
+    if (engines.length) add(gpuBody, h('div', { class: 'warn', text: t('Another engine on the GPU: {names}', { names: engines.join(', ') }) }));
+  };
+  if (S.status) S.onStatus(S.status);
+
+  function loadModels() {
+    if (!S.status || !S.status.health) { clear(modsBody); modsBody.className = 'dim'; modsBody.textContent = t('Server stopped.'); return; }
+    api('GET', '/basalt/v1/models').then(function (r) {
+      clear(modsBody); modsBody.className = '';
+      var tb = h('table');
+      (r.data || []).forEach(function (md) {
+        var stt = md.status && (md.status.value || md.status) || '';
+        if (typeof stt !== 'string') stt = JSON.stringify(stt);
+        var loaded = stt === 'loaded';
+        var btn = h('button', { class: 'small', text: loaded ? t('Unload') : t('Load'), onclick: function () {
+          btn.disabled = true;
+          run(api('POST', '/basalt/v1/' + (loaded ? 'unload' : 'load'), { model: md.id }), loaded ? t('Unloaded') : t('Loaded')).then(loadModels, function () { btn.disabled = false; });
+        } });
+        tb.appendChild(h('tr', null, h('td', { text: md.id }), h('td', null, h('span', { class: 'pill ' + (loaded ? 'ok' : ''), text: stt || '?' })),
+          h('td', { class: 'num dim', text: md.context_length ? md.context_length.toLocaleString(LOCALE) + ' tok' : '' }), h('td', { class: 'num' }, btn)));
+      });
+      modsBody.appendChild(tb);
+    }, function (e) { clear(modsBody); modsBody.className = 'dim'; modsBody.textContent = e.message; });
+  }
+  function pollLog() {
+    api('GET', '/logs?since=' + S.logNext).then(function (pg) {
+      if (!pg.lines.length) return;
+      var stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+      log.appendChild(document.createTextNode(pg.lines.join('\n') + '\n'));
+      S.logNext = pg.next;
+      if (stick) log.scrollTop = log.scrollHeight;
+    }, function () {});
+  }
+  S.logNext = 0;
+  every(1000, pollLog);
+  every(4000, loadModels);
+}
+
+// ---------- profiles ----------
+var MANAGED = { model: 1, config: 1, host: 1, port: 1, 'api-key': 1, 'api-key-file': 1, alias: 1 };
+function schemaProps(scope) {
+  var s = S.schema; if (!s) return {};
+  if (scope === 'server') return (s.properties.server && s.properties.server.properties) || {};
+  var out = {}, d = s.$defs || {};
+  ['modelSettings', 'engineFlags'].forEach(function (k) { var p = d[k] && d[k].properties || {}; for (var n in p) out[n] = p[n]; });
+  return out;
+}
+function parseValue(text) {
+  var t = String(text).trim();
+  if (t === 'true') return true;
+  if (t === 'false') return false;
+  if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t);
+  return t;
+}
+// "--kv nvfp4 --resident-experts --spec 8" as settings; a flag with no value after it is a switch.
+function parseFlags(text) {
+  var toks = text.replace(/\\\r?\n/g, ' ').match(/"[^"]*"|'[^']*'|\S+/g) || [], out = [], i = 0;
+  while (i < toks.length) {
+    var t = toks[i++];
+    if (t.slice(0, 2) !== '--' || t.length < 3) continue;
+    var key = t.slice(2), val = true, eq = key.indexOf('=');
+    if (eq > 0) { val = parseValue(key.slice(eq + 1)); key = key.slice(0, eq); }
+    else if (i < toks.length && toks[i].slice(0, 2) !== '--') val = parseValue(toks[i++].replace(/^["']|["']$/g, ''));
+    else if (key.slice(0, 3) === 'no-' && !(key in schemaProps('model'))) { key = key.slice(3); val = false; }
+    out.push([key, val]);
+  }
+  return out;
+}
+function newProfile() {
+  return { id: 'p' + Date.now().toString(36), name: t('New profile'), expose: true, models: [{ model: '', alias: '', settings: {} }], engine: {}, server: {}, cpu_affinity: '' };
+}
+function viewProfiles(m) {
+  var listEl = h('div', { class: 'plist' }), ed = h('div');
+  m.appendChild(h('div', { class: 'split' }, h('div', null, listEl, h('button', { class: 'primary', text: t('+ New profile'), onclick: function () {
+    var p = newProfile(); S.profiles.push(p); S.sel = p.id; draw();
+  } })), ed));
+  function save() {
+    return run(api('PUT', '/profiles', S.profiles), t('Profiles saved')).then(function () { drawList(); });
+  }
+  function drawList() {
+    clear(listEl);
+    S.profiles.forEach(function (p) {
+      listEl.appendChild(h('button', { class: p.id === S.sel ? 'on' : '', text: p.name, onclick: function () { S.sel = p.id; draw(); } }));
+    });
+  }
+  function settingsEditor(obj, scope, title) {
+    var props = schemaProps(scope), listId = 'dl-' + scope;
+    var box = h('fieldset', null, h('legend', { text: title }));
+    var rows = h('div');
+    function drawRows() {
+      clear(rows);
+      Object.keys(obj).forEach(function (key) {
+        var def = props[key], val = obj[key], input;
+        if (def && def.type === 'boolean' || typeof val === 'boolean') {
+          input = h('input', { type: 'checkbox', checked: val === true, onchange: function () { obj[key] = input.checked; } });
+        } else if (def && def.enum) {
+          var choices = def.enum.map(function (o) { return { value: String(o), label: String(o) }; });
+          if (def.enum.map(String).indexOf(String(val)) < 0) choices.push({ value: String(val), label: String(val), hint: t('not in list') });
+          input = picker(choices, String(val), { wide: true, onchange: function (v) { obj[key] = parseValue(v); } });
+        } else {
+          input = h('input', { value: typeof val === 'object' ? JSON.stringify(val) : String(val), onchange: function () {
+            var t = input.value.trim();
+            if (t.charAt(0) === '[' || t.charAt(0) === '{') { try { obj[key] = JSON.parse(t); return; } catch (e) {} }
+            obj[key] = parseValue(t);
+          } });
+        }
+        var desc = def ? String(def.description || '') : t('Setting not in the schema of this Basalt version.');
+        if (desc.length > 260) desc = desc.slice(0, 260) + '…';
+        rows.appendChild(h('div', { class: 'setting' }, h('span', { class: 'mono' + (def ? '' : ' warn'), text: key }), input,
+          h('button', { class: 'small', title: t('Remove'), text: '×', onclick: function () { delete obj[key]; drawRows(); } }), h('p', { class: 'desc', text: desc })));
+      });
+      if (!Object.keys(obj).length) rows.appendChild(h('div', { class: 'dim', text: t('No settings: Basalt defaults.') }));
+    }
+    var keyIn = combo(Object.keys(props).filter(function (k) { return !MANAGED[k]; }).sort().map(function (k) { return { value: k, label: k, note: props[k].description }; }),
+      { placeholder: t('add a setting…'), style: 'width:260px', onenter: function () { addKey(); } });
+    function addKey() {
+      var k = keyIn.value.trim().replace(/^--/, '');
+      if (!k || MANAGED[k]) return;
+      if (!(k in obj)) { var d = props[k]; obj[k] = d && d.type === 'boolean' ? true : (d && d.enum ? d.enum[0] : ''); }
+      keyIn.value = ''; drawRows();
+    }
+    add(box, [rows, h('div', { class: 'row', style: 'margin-top:10px' }, keyIn, h('button', { class: 'small', text: t('Add'), onclick: addKey }))]);
+    drawRows();
+    box.redraw = drawRows;
+    return box;
+  }
+  function draw() {
+    drawList(); clear(ed);
+    var p = S.profiles.filter(function (x) { return x.id === S.sel; })[0];
+    if (!p) { ed.appendChild(h('div', { class: 'card dim', text: S.profiles.length ? t('Choose a profile.') : t('No profiles. Create one to start Basalt with your settings.') })); return; }
+    var card = h('div', { class: 'card' });
+    var name = h('input', { value: p.name, style: 'width:260px', onchange: function () { p.name = name.value; drawList(); } });
+    var expose = h('input', { type: 'checkbox', checked: p.expose, onchange: function () { p.expose = expose.checked; } });
+    var aff = h('input', { value: p.cpu_affinity, placeholder: t('all (e.g. 0-15)'), style: 'width:160px', onchange: function () { p.cpu_affinity = aff.value; } });
+    add(card, h('div', { class: 'row' }, h('label', { class: 'f' }, t('Name'), name),
+      h('label', { class: 'f', title: t('Equivalent of taskset: the logical CPUs the server and its engine may run on.') }, t('CPU affinity'), aff),
+      h('label', { class: 'row', style: 'margin-top:16px' }, expose, t('Reachable on the network (API and console, behind the API key)'))));
+
+    var modelEditors = [];
+    p.models.forEach(function (me, idx) {
+      var fs = h('fieldset', null, h('legend', { text: t('Model {n}', { n: idx + 1 }) }));
+      var packItems = S.packs.map(function (f) { return { value: f.path, label: f.name, hint: gb(f.bytes), note: f.group || folderOf(f.path) }; });
+      if (me.model && !S.packs.some(function (f) { return f.path === me.model; })) packItems.push({ value: me.model, label: me.model.split(/[\\/]/).pop(), hint: t('not found'), note: me.model });
+      var pick = picker(packItems, me.model, { style: 'min-width:340px', placeholder: t('— choose a pack —'), onchange: function (v) { me.model = v; } });
+      var alias = h('input', { value: me.alias, placeholder: t('file name'), onchange: function () { me.alias = alias.value; } });
+      var se = settingsEditor(me.settings, 'model', t('Model and engine settings'));
+      modelEditors.push(se);
+      var sugBox = h('div', { style: 'margin-top:10px' });
+      var ctxSel = picker([['', ''], ['65536', '64K'], ['131072', '128K'], ['262144', '256K'], ['524288', '512K'], ['1048576', '1M']].map(function (o) { return { value: o[0], label: o[0] ? Number(o[0]).toLocaleString(LOCALE) : t('recommended context'), hint: o[1], none: !o[0] }; }), '', { style: 'min-width:220px' });
+      var sugBtn = h('button', { text: t('Suggest for this machine'), onclick: function () {
+        if (!me.model) return toast(t('Choose a pack first.'), true);
+        clear(sugBox).appendChild(h('div', { class: 'dim', text: t('Reading the machine…') }));
+        api('GET', '/suggest?pack=' + encodeURIComponent(me.model) + '&context=' + ctxSel.value).then(function (r) {
+          clear(sugBox);
+          var f = r.facts || {};
+          sugBox.appendChild(h('div', { class: 'dim', style: 'margin-bottom:6px', text: (r.model ? r.model + ' — ' : '') + t('VRAM {vram} GiB ({others} used elsewhere), RAM {ram} GiB, pack {pack} GiB', { vram: (f.vram_gib || 0).toFixed(1), others: (f.vram_others_gib || 0).toFixed(1), ram: (f.ram_gib || 0).toFixed(0), pack: (f.pack_gib || 0).toFixed(1) }) }));
+          (r.warnings || []).forEach(function (w) { sugBox.appendChild(h('div', { class: 'warn', style: 'margin-bottom:6px', text: '⚠ ' + w })); });
+          if (r.items.length) {
+            var tb = h('table');
+            r.items.forEach(function (it) {
+              var cur = me.settings[it.key], same = JSON.stringify(cur) === JSON.stringify(it.value);
+              tb.appendChild(h('tr', null, h('td', { class: 'mono', style: 'white-space:nowrap', text: it.key }), h('td', { class: 'mono', style: 'white-space:nowrap', text: String(it.value) }),
+                h('td', { class: 'dim', text: it.why + (cur !== undefined && !same ? ' ' + t('(currently: {value})', { value: String(cur) }) : '') })));
+            });
+            sugBox.appendChild(tb);
+            sugBox.appendChild(h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'primary small', text: t('Apply settings ({n})', { n: r.items.length }), onclick: function () {
+              r.items.forEach(function (it) { me.settings[it.key] = it.value; });
+              se.redraw(); toast(t('Settings applied to the model — remember to save.'));
+            } })));
+          }
+          (r.remarks || []).forEach(function (w) { sugBox.appendChild(h('p', { class: 'dim', style: 'margin:8px 0 0;font-size:12.5px', text: w })); });
+        }, function (e) { clear(sugBox).appendChild(h('div', { class: 'err', text: e.message })); });
+      } });
+      add(fs, [h('div', { class: 'row' }, h('div', { class: 'f' }, t('.basalt pack'), pick), h('label', { class: 'f' }, t('Alias (name in the API)'), alias),
+        p.models.length > 1 ? h('button', { class: 'small danger', style: 'margin-top:16px', text: t('Remove this model'), onclick: function () { p.models.splice(idx, 1); draw(); } }) : null),
+        h('div', { class: 'row', style: 'margin-top:10px' }, sugBtn, ctxSel), sugBox, se]);
+      card.appendChild(fs);
+    });
+    card.appendChild(h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'small', text: t('+ Add a model'), onclick: function () { p.models.push({ model: '', alias: '', settings: {} }); draw(); } })));
+    var engineEd = settingsEditor(p.engine, 'model', t('Engine — for all models of the profile'));
+    var serverEd = settingsEditor(p.server, 'server', t('Server'));
+    add(card, [engineEd, serverEd]);
+
+    var flags = h('textarea', { rows: 4, placeholder: '--max-context 1048576 --max-running 1 --kv nvfp4 --kv-resident 131072 --drafter dflash2 --spec 8 …' });
+    var flagMsg = h('div', { class: 'dim', style: 'margin-top:6px' });
+    add(card, h('fieldset', null, h('legend', { text: t('Paste a command line') }), flags,
+      h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { text: t('Apply to model 1'), onclick: function () {
+        var server = schemaProps('server'), model = schemaProps('model'), n = 0, unknown = [], skipped = [];
+        parseFlags(flags.value).forEach(function (kv) {
+          if (MANAGED[kv[0]]) { skipped.push(kv[0]); return; }
+          if (kv[0] in server && !(kv[0] in model)) p.server[kv[0]] = kv[1];
+          else { p.models[0].settings[kv[0]] = kv[1]; if (S.schema && !(kv[0] in model)) unknown.push(kv[0]); }
+          n++;
+        });
+        modelEditors[0].redraw(); serverEd.redraw();
+        flagMsg.className = unknown.length ? 'warn' : 'dim';
+        flagMsg.textContent = (n === 1 ? t('{n} setting applied.', { n: n }) : t('{n} settings applied.', { n: n })) + (skipped.length ? ' ' + t('Ignored (managed by the application): {names}.', { names: skipped.join(', ') }) : '') +
+          (unknown.length ? ' ' + t('Not in the schema of this version: {names} — run "Check".', { names: unknown.join(', ') }) : '');
+      } })), flagMsg));
+
+    var out = h('pre', { class: 'log hide', style: 'height:auto;max-height:340px;margin-top:10px' });
+    add(card, [h('div', { class: 'row', style: 'margin-top:14px' },
+      h('button', { class: 'primary', text: t('Save'), onclick: function () { save(); } }),
+      h('button', { text: t('Check'), onclick: function () {
+        out.classList.remove('hide'); out.textContent = t('Checking…');
+        api('POST', '/profiles/check', p).then(function (r) {
+          var lines = [];
+          if (!r.ran) lines.push(t('Check could not run: {output}', { output: r.output }));
+          else if (r.report && r.report.ok && !(r.rejected || []).length) lines.push(t('✔ Basalt accepts this configuration.'));
+          else if (r.report && r.report.ok) lines.push(t('The syntax is valid, but the model will refuse to start:'));
+          else if (r.report) (r.report.errors || []).forEach(function (e) { lines.push('✘ ' + (e.path || t('file')) + ': ' + e.message); });
+          else lines.push(t('Code {code}', { code: r.code }) + '\n' + r.output);
+          (r.rejected || []).forEach(function (x) { lines.push(t('✘ "{key}": this model ({engine} engine) does not take this setting — remove it.', { key: x.key, engine: x.engine })); });
+          (r.missing_files || []).forEach(function (f) { lines.push(t('✘ pack not found: {path}', { path: f })); });
+          lines.push('', t('Generated file:'), JSON.stringify(r.config, null, 2));
+          out.textContent = lines.join('\n');
+        }, function (e) { out.textContent = e.message; });
+      } }),
+      h('button', { text: t('Duplicate'), onclick: function () {
+        var c = JSON.parse(JSON.stringify(p)); c.id = newProfile().id; c.name = t('{name} (copy)', { name: p.name }); S.profiles.push(c); S.sel = c.id; draw();
+      } }),
+      confirmButton(t('Delete'), 'danger', function () {
+        S.profiles = S.profiles.filter(function (x) { return x.id !== p.id; }); S.sel = null; save().then(draw, function () {});
+      })), out]);
+    ed.appendChild(card);
+  }
+  Promise.all([api('GET', '/profiles'), api('GET', '/models'), S.schema ? Promise.resolve(S.schema) : api('GET', '/schema').catch(function () { return null; })]).then(function (r) {
+    S.profiles = r[0]; S.packs = r[1].packs; S.schema = r[2];
+    if (!S.sel && S.profiles.length) S.sel = S.profiles[0].id;
+    draw();
+    if (!S.schema) toast(t('Basalt configuration schema not found: the settings have no descriptions.'), true);
+  }, function (e) { toast(e.message, true); });
+}
+
+// ---------- models ----------
+function jobViewer(holder, id) {
+  var pre = h('pre', { class: 'log', style: 'height:260px' }), head = h('div', { class: 'row' }), next = 0, done = false;
+  clear(holder); add(holder, [head, pre]);
+  function poll() {
+    if (done) return;
+    api('GET', '/jobs/' + id + '?since=' + next).then(function (r) {
+      clear(head); add(head, [h('b', { text: r.title }), h('span', { class: 'pill ' + (r.status === 'done' ? 'ok' : r.status === 'running' ? 'warn' : 'err'), text: r.status })]);
+      if (r.lines.length) { pre.appendChild(document.createTextNode(r.lines.join('\n') + '\n')); pre.scrollTop = pre.scrollHeight; }
+      next = r.next; if (r.status !== 'running') done = true;
+    }, function () {});
+  }
+  every(1000, poll);
+}
+function viewModels(m) {
+  var packsCard = h('div', { class: 'card' }, h('h2', { text: t('Basalt packs on this PC') })), packsBody = h('div');
+  packsCard.appendChild(packsBody);
+  var dlCard = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Download from Hugging Face') }));
+  var repoIn = combo([], { placeholder: t('author/repo or Hugging Face URL'), style: 'flex:1;min-width:280px', onenter: function () { listFiles(); } });
+  var filesBody = h('div', { style: 'margin-top:10px' }), dlBody = h('div', { style: 'margin-top:10px' });
+  var srcBody = h('div', { style: 'margin-top:10px' }), shownRepo = '';
+  function fileTable(repo, files) {
+    var tb = h('table', null, h('tr', null, h('th', { text: t('File') }), h('th', { class: 'num', text: t('Size') }), h('th')));
+    files.sort(function (a, b) { return (/\.basalt$/.test(b.path) - /\.basalt$/.test(a.path)) || a.path.localeCompare(b.path); });
+    files.forEach(function (f) {
+      tb.appendChild(h('tr', null, h('td', { class: 'mono', text: f.path }), h('td', { class: 'num', text: gb(f.bytes) }),
+        h('td', { class: 'num' }, h('button', { class: 'small', text: t('Download'), onclick: function () {
+          run(api('POST', '/downloads', { repo: repo, file: f.path }), t('Download started')).then(pollDl, function () {});
+        } }))));
+    });
+    return tb;
+  }
+  function drawReport(r) {
+    clear(filesBody); shownRepo = r.repo;
+    var pill = { pack: [t('Basalt packs ready'), 'ok'], checkpoint: [t('Convertible'), 'ok'], gguf: ['GGUF', 'warn'], unsupported: [t('Not supported'), 'err'] }[r.kind];
+    if (r.kind === 'checkpoint' && r.blockers.length) pill = [t('Convertible, but blocked'), 'warn'];
+    var facts = [];
+    if (r.engine_label) facts.push(t('architecture {name}', { name: r.engine_label }));
+    else if (r.model_type) facts.push(t('type {name}', { name: r.model_type }));
+    if (r.dtype) facts.push(t('weights {dtype}', { dtype: r.dtype }));
+    if (r.base_model.length) facts.push(t('derived from {names}', { names: r.base_model.join(', ') }));
+    if (r.license) facts.push(t('license {name}', { name: r.license }));
+    if (r.gated) facts.push(t('gated'));
+    add(filesBody, [h('div', { class: 'row' }, h('span', { class: 'pill ' + pill[1], text: pill[0] }), h('span', { class: 'mono', text: r.repo }),
+      h('span', { class: 'dim', text: (r.files === 1 ? t('{n} file', { n: r.files }) : t('{n} files', { n: r.files })) + ' · ' + gb(r.bytes) })),
+      facts.length ? h('div', { class: 'dim', style: 'margin-top:6px', text: facts.join(' · ') }) : null,
+      r.blockers.map(function (b) { return h('div', { class: 'err', style: 'margin-top:6px', text: '✘ ' + b }); }),
+      r.notes.map(function (n) { return h('div', { class: 'dim', style: 'margin-top:6px', text: '• ' + n }); })]);
+    if (r.kind === 'checkpoint') {
+      var st = r.local.complete ? t('Source complete on disk ({size}).', { size: gb(r.local.bytes) })
+        : r.local.files ? t('Partial source: {done} of {total} files ({size}).', { done: r.local.files, total: r.files, size: gb(r.local.bytes) }) : t('Source not downloaded yet.');
+      var acts = h('div', { class: 'row', style: 'margin-top:10px' }, h('span', { text: st }));
+      if (!r.local.complete && !r.blockers.length) acts.appendChild(h('button', { class: 'primary', text: (r.local.files ? t('Resume') : t('Download the source')) + ' (' + gb(r.bytes - r.local.bytes) + ')', onclick: function () {
+        run(api('POST', '/sources', { repo: r.repo }), t('Source download started')).then(pollDl, function () {});
+      } }));
+      if (r.local.files) acts.appendChild(confirmButton(t('Delete the source'), 'small danger', function () {
+        run(api('DELETE', '/sources?repo=' + encodeURIComponent(r.repo)), t('Source deleted')).then(listFiles, function () {});
+      }));
+      filesBody.appendChild(acts);
+      if (r.local.complete) {
+        var nm = h('input', { value: r.repo.split('/')[1] + '-NVFP4', style: 'width:300px' }), ex = lockArgs(h('input', { placeholder: t('e.g. {example}', { example: '--ple-q iq4_nl --workers 8' }), style: 'width:300px' }));
+        filesBody.appendChild(h('div', { class: 'row', style: 'margin-top:10px' }, h('div', { class: 'f' }, t('Pack name'), nm), h('div', { class: 'f' }, t('Extra arguments'), ex),
+          h('button', { class: 'primary', style: 'margin-top:16px', text: t('Convert to a Basalt pack'), onclick: function () {
+            run(api('POST', '/convert-checkpoint', { repo: r.repo, out_name: nm.value, extra_args: ex.value.split(/\s+/).filter(Boolean) }), t('Conversion started'))
+              .then(function (j) { jobViewer(jobBox, j.job); jobBox.scrollIntoView({ block: 'nearest' }); }, function () {});
+          } })));
+      }
+    }
+    if (r.downloads.length) filesBody.appendChild(h('div', { style: 'margin-top:10px' }, fileTable(r.repo, r.downloads)));
+  }
+  function listFiles() {
+    var repo = repoIn.value.trim(); if (!repo) return;
+    clear(filesBody).appendChild(h('div', { class: 'dim', text: t('Reading the repo…') }));
+    api('GET', '/hf/inspect?repo=' + encodeURIComponent(repo)).then(function (r) { repoIn.value = r.repo; drawReport(r); },
+      function (e) { clear(filesBody).appendChild(h('div', { class: 'err', text: e.message })); });
+  }
+  var findBody = h('div', { style: 'margin:10px 0 16px' });
+  var findIn = h('input', { placeholder: t('Search for a model already converted for Basalt (e.g. Agent Venus, Qwen4) — empty: all published packs'), style: 'flex:1;min-width:280px', autocomplete: 'off', spellcheck: 'false' });
+  findIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') findPacks(); });
+  function findPacks() {
+    clear(findBody).appendChild(h('div', { class: 'dim', text: t('Searching Hugging Face and reading the repos…') }));
+    api('GET', '/hf/search?q=' + encodeURIComponent(findIn.value.trim())).then(drawFound, function (e) { clear(findBody).appendChild(h('div', { class: 'err', text: e.message })); });
+  }
+  function drawFound(r) {
+    clear(findBody);
+    var mc = r.machine, fits = { ok: [t('Fits'), 'ok'], tight: [t('Tight'), 'warn'], slow: [t('Very slow'), 'err'], no: [t('Does not fit'), 'err'], unknown: [t('Not estimated'), ''] };
+    findBody.appendChild(h('div', { class: 'dim', style: 'margin-bottom:8px', text: (r.hits.length === 1 ? t('{n} pack found', { n: r.hits.length }) : t('{n} packs found', { n: r.hits.length }))
+      + (mc.vram_gib ? ' — ' + t('estimate for this machine: {vram} GiB card, {ram} GiB RAM of which {lockable} lockable. Advice, not a requirement: everything can still be downloaded.', { vram: mc.vram_gib.toFixed(0), ram: mc.ram_gib.toFixed(0), lockable: mc.ram_lockable_gib.toFixed(1) }) : '') }));
+    r.remarks.forEach(function (x) { findBody.appendChild(h('div', { class: 'dim', style: 'margin-bottom:6px', text: '• ' + x })); });
+    if (r.hits.length) {
+      var tb = h('table', null, h('tr', null, h('th', { text: t('Verdict') }), h('th', { text: t('Pack') }), h('th', { text: t('Format') }), h('th', { class: 'num', text: t('Size') }), h('th')));
+      r.hits.forEach(function (x) {
+        var p = fits[x.fit] || fits.unknown;
+        var src = (x.official ? t('official') : t('community')) + (x.rtx40 ? ' · RTX 40' : '') + ' · ' + (x.downloads === 1 ? t('{n} download', { n: x.downloads }) : t('{n} downloads', { n: x.downloads })) + (x.modified ? ' · ' + x.modified : '');
+        var what = h('td', null, h('div', { class: 'mono', text: x.file }), h('div', { class: 'dim', text: x.repo + ' — ' + src }), h('div', { style: 'margin-top:4px', text: x.reason }));
+        x.cautions.forEach(function (c) { what.appendChild(h('div', { class: 'dim', style: 'margin-top:3px', text: '⚠ ' + c })); });
+        var act = x.local ? h('span', { class: 'dim', text: t('already on disk') }) : h('button', { class: x.advised ? 'small primary' : 'small', text: t('Download'), onclick: function () {
+          run(api('POST', '/downloads', { repo: x.repo, file: x.file }), t('Download started')).then(pollDl, function () {});
+        } });
+        tb.appendChild(h('tr', null, h('td', null, x.advised ? h('div', { style: 'margin-bottom:4px' }, h('span', { class: 'pill ok', text: t('★ Recommended') })) : null, h('span', { class: 'pill ' + p[1], text: p[0] })),
+          what, h('td', { class: 'mono', text: (x.quant || '?') + (x.engine ? ' · ' + x.engine : '') }), h('td', { class: 'num', text: gb(x.bytes) }), h('td', { class: 'num' }, act)));
+      });
+      findBody.appendChild(tb);
+    }
+    if (r.others.length) {
+      findBody.appendChild(h('div', { class: 'dim', style: 'margin:12px 0 6px', text: t('Other repos with the same name, to be converted (result not guaranteed):') }));
+      var o = h('table');
+      r.others.forEach(function (x) {
+        o.appendChild(h('tr', null, h('td', null, h('span', { class: 'pill ' + (x.kind === 'checkpoint' ? 'ok' : 'warn'), text: x.kind === 'checkpoint' ? t('Convertible') : 'GGUF' })), h('td', { class: 'mono', text: x.repo }),
+          h('td', { class: 'num dim', text: x.downloads === 1 ? t('{n} download', { n: x.downloads }) : t('{n} downloads', { n: x.downloads }) }), h('td', { class: 'num' }, h('button', { class: 'small', text: t('Inspect'), onclick: function () { repoIn.value = x.repo; listFiles(); } }))));
+      });
+      findBody.appendChild(o);
+    }
+  }
+  add(dlCard, [h('div', { class: 'row' }, findIn, h('button', { class: 'primary', text: t('Search'), onclick: findPacks })), findBody, h('div', { class: 'row' }, repoIn, h('button', { text: t('Inspect the repo'), onclick: listFiles })), filesBody, srcBody, dlBody]);
+  api('GET', '/hf/repos').then(function (l) { repoIn.setItems(l.map(function (r) { var p = r.split('/'); return { value: r, label: p[1].replace(/-Basalt-RTX40$/, ''), note: r }; })); repoIn.placeholder = t('author/repo or huggingface.co URL — {n} RTX40 repos suggested', { n: l.length }); }, function () {});
+
+  var ggCard = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Downloaded GGUFs — conversion') })), ggBody = h('div'), jobBox = h('div', { style: 'margin-top:12px' });
+  add(ggCard, [ggBody, jobBox]);
+  var workCard = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Working files') })), workBody = h('div');
+  workCard.appendChild(workBody);
+  function loadWork() {
+    api('GET', '/work').then(function (r) {
+      clear(workBody);
+      if (!r.items.length) { workBody.appendChild(h('div', { class: 'dim', text: t('None: no checkpoint source, no GGUF, no interrupted download.') })); return; }
+      workBody.appendChild(h('div', { class: 'dim', style: 'margin-bottom:8px', text: t('{size} used. These files are only needed to redo a conversion: the packs above do not depend on them.', { size: gb(r.bytes) }) }));
+      var kinds = { source: [t('Source'), 'ok'], gguf: ['GGUF', 'warn'], part: [t('Interrupted'), 'err'] };
+      var tb = h('table', null, h('tr', null, h('th', { text: t('Type') }), h('th', { text: t('Name') }), h('th', { text: t('Details') }), h('th', { class: 'num', text: t('Size') }), h('th')));
+      r.items.forEach(function (w) {
+        var k = kinds[w.kind] || ['?', ''];
+        tb.appendChild(h('tr', null, h('td', null, h('span', { class: 'pill ' + k[1], text: k[0] })), h('td', { class: 'mono', text: w.name, title: w.path }), h('td', { class: 'dim', text: w.note }), h('td', { class: 'num', text: gb(w.bytes) }),
+          h('td', { class: 'num' }, confirmButton(t('Delete'), 'small danger', function () {
+            run(api('DELETE', '/work?path=' + encodeURIComponent(w.path)), t('{size} freed', { size: gb(w.bytes) })).then(loadLocal, function () {});
+          }))));
+      });
+      workBody.appendChild(tb);
+    }, function () {});
+  }
+  add(m, [packsCard, workCard, dlCard, ggCard]);
+
+  function loadLocal() {
+    api('GET', '/models').then(function (r) {
+      S.argsAllowed = r.converter_args_allowed !== false;
+      S.packs = r.packs; S.ggufs = r.ggufs;
+      clear(packsBody);
+      packsBody.appendChild(h('div', { class: 'dim', style: 'margin-bottom:8px', text: r.store_dir + ' — ' + t('{size} free', { size: gb(r.free_bytes) }) }));
+      if (!r.packs.length) packsBody.appendChild(h('div', { class: 'dim', text: t('No packs. Search for one below.') }));
+      else {
+        var tb = h('table', null, h('tr', null, h('th', { text: t('Pack') }), h('th', { text: t('Origin') }), h('th', { class: 'num', text: t('Size') }), h('th')));
+        r.packs.forEach(function (f) {
+          tb.appendChild(h('tr', null, h('td', { class: 'mono', text: f.name, title: f.path }), h('td', { class: 'dim', text: f.group }), h('td', { class: 'num', text: gb(f.bytes) }),
+            h('td', { class: 'num' }, confirmButton(t('Delete'), 'small danger', function () {
+              run(api('DELETE', '/models?path=' + encodeURIComponent(f.path)), t('Pack deleted')).then(loadLocal, function () {});
+            }))));
+        });
+        packsBody.appendChild(tb);
+      }
+      drawGguf(r);
+      loadWork();
+    }, function (e) { toast(e.message, true); });
+  }
+  function drawGguf(r) {
+    clear(ggBody);
+    if (!r.ggufs.length) { ggBody.appendChild(h('div', { class: 'dim', text: t('No GGUF in the models folder. A GGUF downloaded above appears here.') })); return; }
+    var opt = function (none) { return [{ value: '', label: none, none: true }].concat(r.ggufs.map(function (f) { return { value: f.path, label: f.name, hint: gb(f.bytes), note: f.group || folderOf(f.path) }; })); };
+    var nm, g = picker(opt(t('— model GGUF —')), '', { wide: true, onchange: function (v) { var f = r.ggufs.filter(function (x) { return x.path === v; })[0]; if (f && !nm.value) nm.value = f.name.replace(/(-\d{5}-of-\d{5})?\.gguf$/, ''); } });
+    var mm = picker(opt(t('(none)')), '', { wide: true }), dr = picker(opt(t('(none)')), '', { wide: true });
+    var base = picker([{ value: '', label: t('(none)'), none: true }].concat((S.packs || []).map(function (f) { return { value: f.path, label: f.name, hint: gb(f.bytes), note: f.group }; })), '', { wide: true });
+    function send(dry) {
+      run(api('POST', '/convert', { gguf: g.value, mmproj: mm.value, drafter: dr.value, sections_from: base.value, dry_run: dry, out_name: nm.value, extra_args: ex.value.split(/\s+/).filter(Boolean) }), dry ? t('Dry run started') : t('Conversion started'))
+        .then(function (j) { jobViewer(jobBox, j.job); }, function () {});
+    }
+    var ex = lockArgs(h('input', { placeholder: t('e.g. {example}', { example: '--compat-bf16' }), style: 'width:260px' }));
+    nm = h('input', { placeholder: t('Pack-name'), style: 'width:260px' });
+    add(ggBody, [h('p', { class: 'dim', style: 'margin-top:0', text: t('The Basalt converter writes a new .basalt pack from a GGUF downloaded above: one more file on disk. The GGUF is not modified.') }),
+      h('div', { class: 'cols', style: 'margin-bottom:10px' }, h('div', { class: 'f' }, t('Model (--gguf)'), g), h('div', { class: 'f' }, t('Vision projector (--mmproj)'), mm), h('div', { class: 'f' }, t('Drafter (--drafter)'), dr),
+        h('div', { class: 'f', title: t('The drafter (DFlash 2, MTP) and the vision part are copied from this pack. It must have the same vocabulary as the GGUF: a pack of the same base model.') }, t('Drafter and vision from a pack (--sections-from)'), base)),
+      h('div', { class: 'row' }, h('label', { class: 'f' }, t('Pack name'), nm), h('label', { class: 'f' }, t('Extra arguments'), ex),
+        h('button', { style: 'margin-top:16px', title: t('Reads the GGUF and computes the pack without writing anything: tells whether the format is accepted.'), text: t('Dry run'), onclick: function () { send(true); } }),
+        h('button', { class: 'primary', style: 'margin-top:16px', text: t('Convert'), onclick: function () { send(false); } }))]);
+  }
+  var last = {}, hadActive = false, srcActive = false;
+  function pollSrc() {
+    api('GET', '/sources').then(function (list) {
+      clear(srcBody);
+      var active = false;
+      list.forEach(function (d) {
+        var key = 's' + d.id, now = Date.now(), prev = last[key], speed = prev && now > prev.t ? (d.done - prev.done) / ((now - prev.t) / 1000) : 0;
+        if (!prev || now - prev.t > 2500) last[key] = { t: now, done: d.done, speed: speed }; else speed = prev.speed || speed;
+        var busy = d.status === 'downloading'; active = active || busy;
+        var label = { downloading: t('in progress'), done: t('done'), cancelled: t('interrupted (can be resumed)') }[d.status] || d.status;
+        var eta = busy && speed > 0 ? ' · ' + t('{speed} MiB/s · {min} min left', { speed: (speed / 1048576).toFixed(1), min: Math.ceil((d.total - d.done) / speed / 60) }) : '';
+        add(srcBody, [h('div', { class: 'kv' }, h('span', null, h('span', { class: 'mono', text: d.repo }), h('span', { class: 'dim', text: '  ' + t('source · {done} / {total} files', { done: d.files_done, total: d.files }) })),
+          h('span', null, h('span', { class: d.status === 'done' ? 'ok' : /^error/.test(d.status) ? 'err' : 'dim', text: gb(d.done) + ' / ' + gb(d.total) + ' · ' + label + eta }), ' ',
+            busy ? h('button', { class: 'small', text: t('Interrupt'), onclick: function () { run(api('DELETE', '/sources/' + d.id)).then(pollSrc, function () {}); } }) : null,
+            !busy && d.status !== 'done' ? h('button', { class: 'small', text: t('Resume'), onclick: function () { run(api('POST', '/sources', { repo: d.repo })).then(pollSrc, function () {}); } }) : null)),
+          h('div', { class: 'bar' }, h('i', { style: 'width:' + (d.total ? d.done / d.total * 100 : 0) + '%' }))]);
+      });
+      if (srcActive && !active && shownRepo) listFiles();
+      srcActive = active;
+    }, function () {});
+  }
+  function pollDl() {
+    pollSrc();
+    api('GET', '/downloads').then(function (list) {
+      clear(dlBody);
+      var active = false;
+      list.forEach(function (d) {
+        var now = Date.now(), prev = last[d.id], speed = prev && now > prev.t ? (d.done - prev.done) / ((now - prev.t) / 1000) : 0;
+        if (!prev || now - prev.t > 2500) last[d.id] = { t: now, done: d.done, speed: speed }; else speed = prev.speed || speed;
+        var busy = d.status === 'downloading' || d.status === 'verifying'; active = active || busy;
+        var label = { downloading: t('in progress'), verifying: t('verifying SHA-256…'), done: t('done'), cancelled: t('interrupted (can be resumed)') }[d.status] || d.status;
+        var eta = busy && speed > 0 ? ' · ' + t('{speed} MiB/s · {min} min left', { speed: (speed / 1048576).toFixed(1), min: Math.ceil((d.total - d.done) / speed / 60) }) : '';
+        add(dlBody, [h('div', { class: 'kv' }, h('span', { class: 'mono', text: d.file }),
+          h('span', null, h('span', { class: d.status === 'done' ? 'ok' : /^error/.test(d.status) ? 'err' : 'dim', text: gb(d.done) + ' / ' + gb(d.total) + ' · ' + label + eta }), ' ',
+            busy ? h('button', { class: 'small', text: t('Interrupt'), onclick: function () { run(api('DELETE', '/downloads/' + d.id)).then(pollDl, function () {}); } }) : null,
+            !busy && d.status !== 'done' ? h('button', { class: 'small', text: t('Resume'), onclick: function () { run(api('POST', '/downloads', { repo: d.repo, file: d.file })).then(pollDl, function () {}); } }) : null)),
+          h('div', { class: 'bar' }, h('i', { style: 'width:' + (d.total ? d.done / d.total * 100 : 0) + '%' }))]);
+      });
+      if (hadActive && !active) loadLocal();
+      hadActive = active;
+    }, function () {});
+  }
+  loadLocal();
+  every(1500, pollDl);
+}
+
+// ---------- system ----------
+function viewSystem(m) {
+  var checks = h('div', { class: 'card' }, h('h2', { text: t('Basalt prerequisites') })), cBody = h('div', { class: 'dim', text: t('Reading…') });
+  var info = h('div', { class: 'card' }, h('h2', { text: t('Versions and folders') })), iBody = h('div');
+  var jobs = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Jobs') })), jList = h('div'), jBox = h('div', { style: 'margin-top:12px' });
+  var sec = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Security') })), sBody = h('div');
+  sec.appendChild(sBody);
+  function drawSecurity(s) {
+    clear(sBody);
+    var local = /^(127\.|localhost|\[::1\])/.test(s.listen || '');
+    var keyBox = h('span');
+    var show = h('button', { class: 'small', text: t('Show'), onclick: function () {
+      api('GET', '/basalt-key').then(function (k) { clear(keyBox).appendChild(h('input', { class: 'mono', readonly: true, value: k.key, style: 'width:420px', onfocus: function () { this.select(); } })); show.classList.add('hide'); }, function (e) { toast(e.message, true); });
+    } });
+    [[t('Page reachable from'), local ? t('this machine only ({addr})', { addr: s.listen }) : t('the network ({addr}), over plain HTTP', { addr: s.listen }), local],
+      [t('API key for the programs that use the model'), s.api_key_separate ? t('its own key: it does not open this page') : t('the same as the control token: a program that has it can drive this page'), s.api_key_separate],
+      [t('Running code written by a model (benchmark)'), s.allow_code_tests ? t('allowed') : t('off'), !s.allow_code_tests],
+      [t('Free arguments for the converter'), s.allow_converter_args ? t('allowed') : t('off'), !s.allow_converter_args]].forEach(function (r) {
+      sBody.appendChild(h('div', { class: 'kv', style: 'margin-bottom:6px' }, h('span', { class: 'dim', text: r[0] }), h('span', { class: r[2] ? 'ok' : 'warn', style: 'text-align:right', text: r[1] })));
+    });
+    sBody.appendChild(h('div', { class: 'row', style: 'margin-top:8px' }, h('span', { class: 'dim', text: t('API key to give to OpenCode and other clients') }), show, keyBox));
+    sBody.appendChild(h('div', { class: 'dim', style: 'margin-top:10px;font-size:12.5px', text: t('These choices are made in config.json on the machine, never from this page: whoever holds the token cannot widen them. Profiles can only point Basalt at files of the model store and of the Basalt release.') }));
+  }
+  function act(name) { run(api('POST', '/actions/' + name), null).then(function (j) { jobViewer(jBox, j.job); loadJobs(); }, function () {}); }
+  add(checks, [cBody, h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { text: t('Run "{cmd}"', { cmd: 'uv sync' }), onclick: function () { act('uv-sync'); } }),
+    h('button', { text: t('Run "{cmd}"', { cmd: 'basalt doctor' }), onclick: function () { act('doctor'); } }), h('button', { text: t('Refresh'), onclick: load }))]);
+  info.appendChild(iBody); add(jobs, [jList, jBox]);
+  add(m, [h('div', { class: 'grid' }, checks, info), sec, jobs]);
+  function load() {
+    api('GET', '/system').then(function (s) {
+      clear(cBody); cBody.className = ''; drawSecurity(s);
+      var tb = h('table');
+      s.checks.forEach(function (c) { tb.appendChild(h('tr', null, h('td', { class: c.ok ? 'ok' : 'err', text: c.ok ? '✔' : '✘' }), h('td', { text: c.name }), h('td', { class: 'mono dim', text: c.detail }))); });
+      cBody.appendChild(tb);
+      clear(iBody);
+      var newer = s.latest_release && s.basalt_version && s.basalt_version.indexOf(s.latest_release.replace(/^.*-v/, '')) < 0;
+      [[t('Installed Basalt'), s.basalt_version || t('unknown')], [t('Latest published version'), (s.latest_release || t('not available')) + (newer ? '  ← ' + t('update available') : '')],
+        ['Basalt Control', s.control_version], [t('Basalt folder'), s.basalt_dir], [t('Packs'), s.store_dir + ' (' + t('{size} free', { size: gb(s.free_bytes) }) + ')'],
+        [t('Application data'), s.data_dir]].forEach(function (r) {
+        iBody.appendChild(h('div', { class: 'kv', style: 'margin-bottom:6px' }, h('span', { class: 'dim', text: r[0] }), h('span', { class: 'mono', style: 'text-align:right', text: r[1] })));
+      });
+    }, function (e) { toast(e.message, true); });
+  }
+  function loadJobs() {
+    api('GET', '/jobs').then(function (l) {
+      clear(jList);
+      if (!l.length) jList.appendChild(h('div', { class: 'dim', text: t('No jobs run since the application started.') }));
+      l.forEach(function (j) {
+        jList.appendChild(h('div', { class: 'row' }, h('span', { class: 'pill ' + (j.status === 'done' ? 'ok' : j.status === 'running' ? 'warn' : 'err'), text: j.status }), h('span', { text: j.title }),
+          h('button', { class: 'small', text: t('View log'), onclick: function () { jobViewer(jBox, j.id); } })));
+      });
+    }, function () {});
+  }
+  load(); loadJobs();
+}
+
+// ---------- start ----------
+if (!token) showLogin(); else api('GET', '/status').then(function (st) { S.status = st; show(tab); pollBadge(); syncLanguage(); }, function () {});
+</script>
+</body>
+</html>
