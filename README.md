@@ -2,7 +2,7 @@
 
 A small web control panel for [Basalt-RTX40](https://github.com/FahadAlAlawi/basalt-RTX40), the local LLM engine for RTX 40 cards. It runs on the PC that holds the GPU and is used from a browser: on that PC by default, or from another machine of the local network once you allow it.
 
-*[Version française](README.fr.md)*
+**Website: [basalt-control.vincidev.com](https://basalt-control.vincidev.com)** · *[Version française](README.fr.md)*
 
 Basalt Control is an independent project: it is not part of Basalt and is not maintained by its authors.
 
