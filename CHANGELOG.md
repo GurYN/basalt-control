@@ -8,6 +8,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 - Busy switch: marks the PC busy from the dashboard. Basalt is stopped, starts are refused, and Basalt's port answers HTTP 503 with the header `X-Basalt-Control: busy` until the state is ended. It survives a restart.
 - `autostart_profile` in `config.json`: the profile to start when the application starts, and again when the busy state ends.
+- An icon: in the browser tab, in the page header, in the READMEs (`docs/icon.svg`) and on the Windows executable (`assets/icon.ico`).
 
 ## [0.1.1] - 2026-12-28
 
