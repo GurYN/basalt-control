@@ -47,6 +47,19 @@ async fn output(mut c: Command, limit: Duration) -> Option<String> {
     Some(s)
 }
 
+/// The VRAM held by each process, by pid, as far as the driver tells; empty without nvidia-smi.
+pub async fn process_vram() -> std::collections::HashMap<u32, u64> {
+    let mut q = quiet("nvidia-smi");
+    q.args([
+        "--query-compute-apps=pid,used_memory",
+        "--format=csv,noheader,nounits",
+    ]);
+    output(q, Duration::from_secs(10))
+        .await
+        .map(|s| crate::procs::parse_vram(&s))
+        .unwrap_or_default()
+}
+
 async fn read_live() -> Live {
     let mut live = Live::default();
     let mut q = quiet("nvidia-smi");

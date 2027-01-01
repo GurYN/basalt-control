@@ -11,11 +11,13 @@ mod flags;
 mod guard;
 mod jobs;
 mod models;
+mod procs;
 mod search;
 mod sources;
 mod suggest;
 mod supervisor;
 mod sys;
+mod tune;
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -85,6 +87,27 @@ pub fn save_language(data_dir: &Path, code: &str) -> std::io::Result<()> {
     )
 }
 
+/// Keeps the profile to start with this program in config.json (none removes the key), leaving the rest as it is.
+pub fn save_autostart(data_dir: &Path, profile: Option<&str>) -> std::io::Result<()> {
+    let path = data_dir.join("config.json");
+    let mut v: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path)?).map_err(std::io::Error::other)?;
+    let Some(o) = v.as_object_mut() else {
+        return Err(std::io::Error::other("config.json is not an object"));
+    };
+    match profile {
+        Some(p) => o.insert(
+            "autostart_profile".into(),
+            serde_json::Value::String(p.to_string()),
+        ),
+        None => o.remove("autostart_profile"),
+    };
+    write_private(
+        &path,
+        &serde_json::to_string_pretty(&v).map_err(std::io::Error::other)?,
+    )
+}
+
 /// Writes a file only its owner can read (the token is in it), through a temporary file so a crash never leaves half of it.
 /// On Windows the file takes the rights of its folder, which is inside the user's profile.
 fn write_private(path: &Path, text: &str) -> std::io::Result<()> {
@@ -127,6 +150,9 @@ pub struct App {
     pub sources: sources::Sources,
     pub console: console::Sessions,
     pub bench: bench::Bench,
+    pub tune: tune::Tune,
+    /// The profile started with this program (id or name): config.json's at first, then what the page chose.
+    pub autostart: std::sync::Mutex<Option<String>>,
     pub busy: busy::Busy,
     pub sys: sys::SysCache,
     pub profiles_lock: tokio::sync::Mutex<()>,
@@ -140,6 +166,15 @@ impl App {
         } else {
             "basalt"
         })
+    }
+    pub fn autostart_profile(&self) -> Option<String> {
+        self.autostart
+            .lock()
+            .unwrap()
+            .as_deref()
+            .map(str::trim)
+            .filter(|w| !w.is_empty())
+            .map(str::to_string)
     }
     /// The key Basalt asks of its clients: its own, or the token in a config.json that has none.
     pub fn basalt_key(&self) -> &str {
@@ -258,6 +293,7 @@ async fn main() -> std::io::Result<()> {
         .unwrap_or(&cfg.token);
     write_owner_only(&data_dir.join("basalt-api-key"), key)?;
 
+    let autostart = cfg.autostart_profile.clone();
     let http = reqwest::Client::builder()
         .user_agent("basalt-control")
         .connect_timeout(std::time::Duration::from_secs(15))
@@ -274,6 +310,8 @@ async fn main() -> std::io::Result<()> {
         sources: sources::Sources::default(),
         console: console::Sessions::default(),
         bench: bench::Bench::default(),
+        tune: tune::Tune::default(),
+        autostart: std::sync::Mutex::new(autostart),
         busy: busy::Busy::default(),
         sys: sys::SysCache::default(),
         profiles_lock: tokio::sync::Mutex::new(()),

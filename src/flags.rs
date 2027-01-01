@@ -41,6 +41,11 @@ impl FlagTable {
             .map(FlagTable)
     }
 
+    #[cfg(test)]
+    pub fn parse(text: &str) -> Self {
+        FlagTable(text.to_string())
+    }
+
     /// Whether the engine takes this setting; None when the table does not know the setting.
     pub fn accepts(&self, key: &str, engine: &str) -> Option<bool> {
         let start = format!("{key}.flag = ");

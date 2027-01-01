@@ -128,6 +128,12 @@ impl Busy {
                     "un banc d'essai est en cours: l'annuler d'abord"
                 ));
             }
+            if app.tune.busy() {
+                return Err(tr!(
+                    "a tuning is running: cancel it first",
+                    "un réglage est en cours: l'annuler d'abord"
+                ));
+            }
             std::fs::write(flag(app), "").map_err(|e| e.to_string())?;
             // From here on nothing starts Basalt, whatever happens next.
             self.on.store(true, Ordering::SeqCst);
@@ -154,17 +160,12 @@ impl Busy {
     }
 }
 
-/// Starts the profile config.json names in "autostart_profile" (by id or by name), when there is one and the PC is free.
+/// Starts the profile chosen to start with this program (by id or by name), when there is one and the PC is free.
 pub async fn autostart(app: &St) {
-    let Some(wanted) = app
-        .cfg
-        .autostart_profile
-        .as_deref()
-        .map(str::trim)
-        .filter(|w| !w.is_empty())
-    else {
+    let Some(wanted) = app.autostart_profile() else {
         return;
     };
+    let wanted = wanted.as_str();
     if app.busy.is() {
         return;
     }

@@ -7,7 +7,7 @@ use axum::extract::{Path as UrlPath, Query, Request, State};
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Response};
-use axum::routing::{any, delete, get, post};
+use axum::routing::{any, delete, get, post, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -121,13 +121,20 @@ pub fn router(app: St) -> Router {
         .route("/jobs/{id}", get(job_log))
         .route("/actions/{name}", post(action))
         .route("/system", get(system))
+        .route("/processes", get(processes))
         .route("/basalt-key", get(basalt_key))
         .route("/console/session", post(console_session))
         .route("/language", get(language_get).put(language_put))
+        .route("/autostart", put(autostart_put))
         .route("/bench", get(bench_get).post(bench_start))
         .route("/bench/cancel", post(bench_cancel))
         .route("/bench/suites/{id}", post(bench_suite_fetch))
         .route("/bench/{id}", get(bench_one).delete(bench_delete))
+        .route("/tune", get(tune_get).post(tune_start))
+        .route("/tune/cancel", post(tune_cancel))
+        .route("/tune/tests", get(tune_tests_get).put(tune_tests_put))
+        .route("/tune/{id}", get(tune_one).delete(tune_delete))
+        .route("/tune/{id}/apply", post(tune_apply))
         .route("/basalt/{*path}", any(basalt_proxy))
         .layer(middleware::from_fn_with_state(app.clone(), auth));
     Router::new()
@@ -185,7 +192,7 @@ async fn status(State(app): State<St>) -> Json<Value> {
     let health = if busy { None } else { health };
     Json(
         json!({ "basalt": app.sup.state(), "health": health, "live": live, "basalt_port": app.cfg.basalt_port,
-        "busy": busy, "autostart_profile": app.cfg.autostart_profile }),
+        "busy": busy, "autostart_profile": app.autostart_profile() }),
     )
 }
 
@@ -253,11 +260,50 @@ async fn profiles_put(State(app): State<St>, Json(list): Json<Vec<Profile>>) -> 
         check_profile(&app, p)?;
     }
     let _g = app.profiles_lock.lock().await;
+    write_profiles(&app, &list)?;
+    Ok(Json(json!({ "saved": list.len() })))
+}
+
+/// Writes profiles.json; the caller holds the profiles lock.
+fn write_profiles(app: &St, list: &[Profile]) -> R<()> {
     // Write beside, then rename: a crash mid-write never leaves half a file.
     let tmp = app.data_dir.join("profiles.json.tmp");
-    std::fs::write(&tmp, serde_json::to_string_pretty(&list).map_err(failed)?).map_err(failed)?;
-    std::fs::rename(&tmp, profiles_path(&app)).map_err(failed)?;
-    Ok(Json(json!({ "saved": list.len() })))
+    std::fs::write(&tmp, serde_json::to_string_pretty(list).map_err(failed)?).map_err(failed)?;
+    std::fs::rename(&tmp, profiles_path(app)).map_err(failed)
+}
+
+#[derive(Deserialize)]
+struct AutostartReq {
+    /// None or empty: no profile is started with this program.
+    #[serde(default)]
+    profile_id: Option<String>,
+}
+
+/// Chooses the profile started with this program, and again when the busy state ends. Kept in config.json; nothing
+/// is started or stopped now.
+async fn autostart_put(State(app): State<St>, Json(req): Json<AutostartReq>) -> R<Json<Value>> {
+    let id = req
+        .profile_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let chosen = match id {
+        Some(id) => {
+            let _g = app.profiles_lock.lock().await;
+            Some(
+                read_profiles(&app)?
+                    .into_iter()
+                    .find(|p| p.id == id)
+                    .ok_or_else(|| bad(tr!("unknown profile", "profil inconnu")))?,
+            )
+        }
+        None => None,
+    };
+    crate::save_autostart(&app.data_dir, chosen.as_ref().map(|p| p.id.as_str())).map_err(failed)?;
+    *app.autostart.lock().unwrap() = chosen.as_ref().map(|p| p.id.clone());
+    Ok(Json(
+        json!({ "autostart_id": chosen.as_ref().map(|p| p.id.clone()), "autostart_name": chosen.map(|p| p.name) }),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -1073,6 +1119,12 @@ async fn bench_start(State(app): State<St>, Json(req): Json<BenchReq>) -> R<Json
             "une conversion est en cours: attendre sa fin"
         )));
     }
+    if app.tune.busy() {
+        return Err(conflict(tr!(
+            "a tuning is running: wait for it to finish, or cancel it",
+            "un réglage est en cours: attendre sa fin, ou l'annuler"
+        )));
+    }
     // Running what the model wrote is a choice made in config.json on the machine, not one the token can make.
     let run_tests = req.run_tests && app.cfg.allow_code_tests;
     let id = app
@@ -1085,6 +1137,283 @@ async fn bench_start(State(app): State<St>, Json(req): Json<BenchReq>) -> R<Json
 async fn bench_cancel(State(app): State<St>) -> Json<Value> {
     app.bench.cancel();
     Json(json!({ "cancelling": app.bench.busy() }))
+}
+
+// ---------- tuning ----------
+
+fn tune_file(app: &St, id: &str) -> R<PathBuf> {
+    if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(bad(tr!(
+            "unexpected tuning id",
+            "identifiant de réglage inattendu"
+        )));
+    }
+    Ok(crate::tune::dir(app).join(format!("{id}.json")))
+}
+
+fn tune_read(app: &St, id: &str) -> R<crate::tune::Run> {
+    let text = std::fs::read_to_string(tune_file(app, id)?)
+        .map_err(|_| bad(tr!("unknown tuning", "réglage inconnu")))?;
+    serde_json::from_str(&text).map_err(failed)
+}
+
+/// The settings a tuning can vary for one model of a profile.
+fn tune_dims(app: &St, p: &Profile, index: usize) -> Vec<crate::tune::Dim> {
+    let Some(entry) = p.models.get(index) else {
+        return Vec::new();
+    };
+    let file = Path::new(entry.model.trim())
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let cpus = std::thread::available_parallelism().map_or(1, |n| n.get());
+    match (
+        crate::flags::FlagTable::load(&app.cfg.basalt_dir),
+        crate::flags::engine_of(&file),
+    ) {
+        (Some(table), Some(engine)) => crate::tune::dims(&table, engine, cpus),
+        _ => Vec::new(),
+    }
+}
+
+/// The model of a profile a request names (its first one when it names none): its index.
+fn tune_index(p: &Profile, model: &str) -> R<usize> {
+    if model.trim().is_empty() {
+        return Ok(0);
+    }
+    p.models
+        .iter()
+        .position(|m| crate::bench::name_of(m) == model)
+        .ok_or_else(|| {
+            bad(tr!(
+                "profile \"{}\" has no model named {model}",
+                "le profil « {} » n'a pas de modèle nommé {model}",
+                p.name
+            ))
+        })
+}
+
+/// The tuning going on, the past ones (newest first), and with ?profile_id= (and &model=) what can be tuned there.
+async fn tune_get(
+    State(app): State<St>,
+    Query(q): Query<HashMap<String, String>>,
+) -> R<Json<Value>> {
+    let dims = match q.get("profile_id") {
+        Some(id) => {
+            let all = {
+                let _g = app.profiles_lock.lock().await;
+                read_profiles(&app)?
+            };
+            let p = all
+                .iter()
+                .find(|p| &p.id == id)
+                .ok_or_else(|| bad(tr!("unknown profile", "profil inconnu")))?;
+            let index = tune_index(p, q.get("model").map_or("", String::as_str))?;
+            let settings = p
+                .models
+                .get(index)
+                .map(|m| m.settings.clone())
+                .unwrap_or_default();
+            let dims: Vec<Value> = tune_dims(&app, p, index)
+                .into_iter()
+                .map(|d| {
+                    let current = settings.get(d.key).or_else(|| p.engine.get(d.key)).cloned().unwrap_or(Value::Null);
+                    json!({ "key": d.key, "title": d.title, "note": d.note, "exact": d.exact, "values": d.values, "current": current })
+                })
+                .collect();
+            Some(dims)
+        }
+        None => None,
+    };
+    let mut runs: Vec<Value> = std::fs::read_dir(crate::tune::dir(&app))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| serde_json::from_str::<crate::tune::Run>(&std::fs::read_to_string(e.path()).ok()?).ok())
+        .map(|r| json!({ "id": r.id, "started": r.started, "status": r.status, "profile": r.profile, "model": r.model, "trials": r.trials.len(), "starts": r.trials.len() + 1 + usize::from(r.noise_pct.is_some()) + if r.confirm.is_some() { 2 } else { 0 }, "gain_pct": r.gain_pct, "changes": r.changes.len(), "applied": r.applied }))
+        .collect();
+    runs.sort_by_key(|r| std::cmp::Reverse(r["started"].as_u64().unwrap_or(0)));
+    let current = app.tune.current.lock().unwrap().clone();
+    Ok(Json(
+        json!({ "dims": dims, "current": current, "busy": app.tune.busy(), "runs": runs }),
+    ))
+}
+
+#[derive(Deserialize)]
+struct TuneReq {
+    profile_id: String,
+    #[serde(default)]
+    model: String,
+    /// The settings to vary, by key.
+    dims: Vec<String>,
+    #[serde(default)]
+    repeats: Option<u32>,
+    /// Weight of the decode speed in the score, in percent.
+    #[serde(default)]
+    decode_weight: Option<f64>,
+    #[serde(default)]
+    prompt_words: Option<u32>,
+}
+
+async fn tune_start(State(app): State<St>, Json(req): Json<TuneReq>) -> R<Json<Value>> {
+    let all = {
+        let _g = app.profiles_lock.lock().await;
+        read_profiles(&app)?
+    };
+    let profile = all
+        .iter()
+        .find(|p| p.id == req.profile_id)
+        .cloned()
+        .ok_or_else(|| bad(tr!("unknown profile", "profil inconnu")))?;
+    check_profile(&app, &profile)?;
+    let index = tune_index(&profile, &req.model)?;
+    let dims: Vec<crate::tune::Dim> = tune_dims(&app, &profile, index)
+        .into_iter()
+        .filter(|d| req.dims.iter().any(|k| k == d.key))
+        .collect();
+    if dims.is_empty() {
+        return Err(bad(tr!(
+            "choose at least one setting to tune",
+            "choisir au moins un réglage à faire varier"
+        )));
+    }
+    if app.busy.is() {
+        return Err(conflict(tr!(
+            "the PC is marked busy: end that first (Dashboard)",
+            "le PC est marqué occupé: lever cet état d'abord (Tableau de bord)"
+        )));
+    }
+    if app.bench.busy() {
+        return Err(conflict(tr!(
+            "a benchmark is running: wait for it to finish, or cancel it",
+            "un banc d'essai est en cours: attendre sa fin, ou l'annuler"
+        )));
+    }
+    if app.jobs.views().iter().any(|j| j.status == "running") {
+        return Err(conflict(tr!(
+            "a conversion is running: wait for it to finish",
+            "une conversion est en cours: attendre sa fin"
+        )));
+    }
+    let plan = crate::tune::Plan {
+        profile,
+        index,
+        dims,
+        repeats: req.repeats.unwrap_or(3).clamp(1, 5),
+        decode_weight: req.decode_weight.unwrap_or(70.0).clamp(0.0, 100.0) / 100.0,
+        prompt_words: req.prompt_words.unwrap_or(6000).clamp(500, 40000),
+        tests: crate::tune::Tests::load(&app.data_dir),
+    };
+    let id = app.tune.start(app.clone(), plan, all).map_err(conflict)?;
+    Ok(Json(json!({ "id": id })))
+}
+
+fn tune_tests_json(t: &crate::tune::Tests) -> Value {
+    json!({ "tests": t, "custom": *t != crate::tune::Tests::default(),
+        "builtin": { "write_prompt": crate::tune::WRITE_PROMPT, "rewrite_prompt": crate::tune::REWRITE_PROMPT } })
+}
+
+/// The requests the tunings measure with.
+async fn tune_tests_get(State(app): State<St>) -> Json<Value> {
+    Json(tune_tests_json(&crate::tune::Tests::load(&app.data_dir)))
+}
+
+async fn tune_tests_put(
+    State(app): State<St>,
+    Json(req): Json<crate::tune::Tests>,
+) -> R<Json<Value>> {
+    let t = req.checked().map_err(bad)?;
+    t.save(&app.data_dir).map_err(failed)?;
+    Ok(Json(tune_tests_json(&t)))
+}
+
+async fn tune_cancel(State(app): State<St>) -> Json<Value> {
+    app.tune.cancel();
+    Json(json!({ "cancelling": app.tune.busy() }))
+}
+
+async fn tune_one(State(app): State<St>, UrlPath(id): UrlPath<String>) -> R<Json<Value>> {
+    if let Some(r) = app
+        .tune
+        .current
+        .lock()
+        .unwrap()
+        .clone()
+        .filter(|r| r.id == id)
+    {
+        return Ok(Json(json!(r)));
+    }
+    Ok(Json(json!(tune_read(&app, &id)?)))
+}
+
+async fn tune_delete(State(app): State<St>, UrlPath(id): UrlPath<String>) -> R<Json<Value>> {
+    std::fs::remove_file(tune_file(&app, &id)?)
+        .map_err(|_| bad(tr!("unknown tuning", "réglage inconnu")))?;
+    Ok(Json(json!({ "deleted": id })))
+}
+
+#[derive(Deserialize)]
+struct TuneApply {
+    /// Write the settings into a copy of the profile instead of the profile itself.
+    #[serde(default)]
+    copy: bool,
+}
+
+/// Writes what a tuning found into its profile, or into a copy of it: the user's own decision, never automatic.
+async fn tune_apply(
+    State(app): State<St>,
+    UrlPath(id): UrlPath<String>,
+    Json(req): Json<TuneApply>,
+) -> R<Json<Value>> {
+    if app.tune.busy() {
+        return Err(conflict(tr!(
+            "a tuning is running: wait for it to finish",
+            "un réglage est en cours: attendre sa fin"
+        )));
+    }
+    let mut run = tune_read(&app, &id)?;
+    if run.changes.is_empty() {
+        return Err(bad(tr!(
+            "this tuning found nothing to change",
+            "ce réglage n'a rien trouvé à changer"
+        )));
+    }
+    let _g = app.profiles_lock.lock().await;
+    let mut all = read_profiles(&app)?;
+    let at = all
+        .iter()
+        .position(|p| p.id == run.profile_id)
+        .ok_or_else(|| {
+            bad(tr!(
+                "the profile of this tuning no longer exists",
+                "le profil de ce réglage n'existe plus"
+            ))
+        })?;
+    let mut p = all[at].clone();
+    let index = tune_index(&p, &run.model)?;
+    let settings = &mut p.models[index].settings;
+    for (k, v) in &run.changes {
+        *settings = crate::tune::with_value(settings, k, v);
+    }
+    let name = if req.copy {
+        p.id = format!(
+            "p{:x}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_millis())
+        );
+        p.name = tr!("{} (tuned)", "{} (réglé)", p.name);
+        all.push(p.clone());
+        p.name.clone()
+    } else {
+        all[at] = p.clone();
+        p.name.clone()
+    };
+    check_profile(&app, &p)?;
+    write_profiles(&app, &all)?;
+    run.applied = true;
+    crate::tune::save(&app, &run).map_err(failed)?;
+    Ok(Json(json!({ "profile": name, "copy": req.copy })))
 }
 
 async fn bench_one(State(app): State<St>, UrlPath(id): UrlPath<String>) -> R<Json<Value>> {
@@ -1155,6 +1484,27 @@ async fn console_session(State(app): State<St>) -> R<Response> {
         .into_response())
 }
 
+/// The programs in memory, grouped by executable, the heaviest first. Read only.
+async fn processes() -> Json<Value> {
+    let (procs, vram) = tokio::join!(
+        tokio::task::spawn_blocking(crate::procs::read),
+        sys::process_vram()
+    );
+    let groups = crate::procs::group(&procs.unwrap_or_default(), std::process::id(), &vram);
+    let sum = |kind: &str| -> u64 {
+        groups
+            .iter()
+            .filter(|g| g.kind == kind)
+            .map(|g| g.ram_bytes)
+            .sum()
+    };
+    Json(json!({
+        "ram": { "basalt": sum("basalt"), "app": sum("app"), "service": sum("service"), "system": sum("system") },
+        "vram_known": !vram.is_empty(),
+        "groups": groups,
+    }))
+}
+
 async fn system(State(app): State<St>) -> Json<Value> {
     let exe = app.basalt_exe();
     let (version, latest) = tokio::join!(
@@ -1170,6 +1520,11 @@ async fn system(State(app): State<St>) -> Json<Value> {
     })
     .await
     .unwrap_or((Vec::new(), None));
+    let wanted = app.autostart_profile();
+    let chosen = match &wanted {
+        Some(w) => profile_named(&app, w).await,
+        None => None,
+    };
     Json(json!({
         "control_version": env!("CARGO_PKG_VERSION"),
         "basalt_version": version,
@@ -1183,7 +1538,9 @@ async fn system(State(app): State<St>) -> Json<Value> {
         "api_key_separate": app.basalt_key() != app.cfg.token,
         "allow_code_tests": app.cfg.allow_code_tests,
         "allow_converter_args": app.cfg.allow_converter_args,
-        "autostart_profile": app.cfg.autostart_profile,
+        "autostart_profile": wanted,
+        "autostart_id": chosen.as_ref().map(|p| p.id.clone()),
+        "autostart_name": chosen.map(|p| p.name),
     }))
 }
 

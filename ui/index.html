@@ -18,8 +18,17 @@ nav { display:flex; gap:4px; }
 nav button { background:none; border:0; color:var(--dim); padding:7px 12px; border-radius:6px; cursor:pointer; font:inherit; }
 nav button.on { background:var(--panel); color:var(--text); }
 #badge { margin-left:auto; }
-table.score td { padding-top:12px; padding-bottom:12px; }
-table.score th { padding-bottom:10px; }
+.bcols { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:14px; margin-top:8px; }
+.bcol { padding:16px 18px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.02); min-width:0; }
+.bcol.win { border-color:rgba(76,195,138,.5); box-shadow:0 0 0 1px rgba(76,195,138,.15); }
+.bscore { font-size:48px; line-height:1.05; font-weight:700; letter-spacing:-.03em; margin:8px 0 2px; font-variant-numeric:tabular-nums; }
+.bcol.win .bscore { color:var(--ok); }
+.bcol .bar.main { height:8px; margin:10px 0 4px; }
+.bcol.win .bar.main > i { background:var(--ok); }
+.bmark { margin-top:12px; font-size:13.5px; }
+.bcol .bar.thin { height:4px; margin:5px 0 0; }
+.bar.thin.k0 > i { background:#f0803c; } .bar.thin.k1 > i { background:#6aa9ff; } .bar.thin.k2 > i { background:#b58cf0; }
+.bmore { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); font-size:12.5px; display:grid; gap:6px; }
 .tune { margin-top:28px; padding:18px 20px 20px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.015); }
 .tune .legend { display:flex; flex-wrap:wrap; gap:14px 56px; margin-top:18px; align-items:center; }
 .tune .legend > div { display:inline-flex; align-items:center; gap:10px; }
@@ -37,6 +46,25 @@ main { padding:18px 20px 60px; max-width:1280px; margin:0 auto; }
 .row + .row { margin-top:8px; }
 button, input, textarea { font:inherit; color:var(--text); background:#262a32; border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
 textarea { width:100%; font-family:ui-monospace, Menlo, Consolas, monospace; font-size:12.5px; }
+.tsum { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:14px; margin:16px 0 12px; align-items:start; }
+@media (max-width:900px) { .tsum { grid-template-columns:1fr; } }
+.tcard { padding:16px 18px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.02); }
+.tcard.sure { border-color:rgba(76,195,138,.5); box-shadow:0 0 0 1px rgba(76,195,138,.15); }
+.tbig { font-size:44px; line-height:1.05; font-weight:700; letter-spacing:-.03em; margin:10px 0 2px; font-variant-numeric:tabular-nums; }
+.tmet { margin-top:12px; }
+.tmet .bar { height:4px; margin:5px 0 0; }
+.tmet .bar.was > i { background:#4a515d; }
+.tmet .bar.up > i { background:var(--ok); }
+.tmet .bar.down > i { background:var(--warn); }
+.tchg { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--line); }
+.tchg:last-child { border-bottom:0; padding-bottom:0; }
+.tchg .pill { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:12px; }
+.modal-back { position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:flex-start; justify-content:center; padding:5vh 16px; overflow:auto; z-index:50; }
+.modal { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; width:min(760px, 100%); }
+.modal h3 { margin:0 0 4px; font-size:16px; }
+.modal .field { margin-top:14px; }
+.modal .field > label { display:block; font-weight:600; margin-bottom:2px; }
+.modal .field .dim { font-size:12.5px; margin-bottom:6px; }
 button { cursor:pointer; }
 button:hover { border-color:#4a515e; }
 button:disabled { opacity:.45; cursor:default; }
@@ -55,6 +83,8 @@ pre.log { background:#0f1114; border:1px solid var(--line); border-radius:8px; p
 table { width:100%; border-collapse:collapse; }
 th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
 th { color:var(--dim); font-weight:600; font-size:12px; }
+.scrollbox { max-height:340px; overflow:auto; border:1px solid var(--line); border-radius:6px; }
+.scrollbox th { position:sticky; top:0; background:var(--panel); z-index:1; }
 td.num, th.num { text-align:right; white-space:nowrap; }
 .split { display:grid; grid-template-columns:230px 1fr; gap:14px; }
 @media (max-width:800px) { .split { grid-template-columns:1fr; } }
@@ -451,7 +481,120 @@ var FR = {
   'Details by request': 'Détail par requête',
   'Code': 'Code',
   'Tools': 'Outils',
-  'A single score hides trade-offs: read the three marks too, and set the weights to what matters to you. Speed is relative to the profiles of this run, so scores of different runs do not compare.': 'Un score unique cache des compromis: lisez aussi les trois notes, et réglez les poids selon ce qui compte pour vous. La rapidité est relative aux profils de ce passage: les scores de passages différents ne se comparent donc pas.'
+  'A single score hides trade-offs: read the three marks too, and set the weights to what matters to you. Speed is relative to the profiles of this run, so scores of different runs do not compare.': 'Un score unique cache des compromis: lisez aussi les trois notes, et réglez les poids selon ce qui compte pour vous. La rapidité est relative aux profils de ce passage: les scores de passages différents ne se comparent donc pas.',
+  'Tuning': 'Réglage',
+  'Profile': 'Profil',
+  'Find the fastest settings for this machine': 'Trouver les réglages les plus rapides pour cette machine',
+  'Result': 'Résultat',
+  'Past tunings': 'Réglages passés',
+  'default': 'défaut',
+  'on': 'activé',
+  'Tick at least one setting.': 'Cochez au moins un réglage.',
+  'Nothing to tune for this model: this version does not know its engine, or the installed Basalt has no flag table.': 'Rien à régler pour ce modèle: cette version ne connaît pas son moteur, ou le Basalt installé n\'a pas de table d\'options.',
+  'Same answers: only the speed changes': 'Mêmes réponses: seule la vitesse change',
+  'Can change the answers: left out unless you tick them': 'Peuvent changer les réponses: laissés de côté sauf si vous les cochez',
+  'The value in place': 'La valeur en place',
+  'No profile yet: create one first (Profiles).': 'Aucun profil: en créer un d\'abord (Profils).',
+  'Model': 'Modèle',
+  'Start the tuning': 'Lancer le réglage',
+  'Tuning started': 'Réglage lancé',
+  'Overall score, out of 100': 'Note globale, sur 100',
+  'Check: both measured again': 'Vérification: les deux remesurés',
+  'Estimate from the tries': 'Estimation d\'après les essais',
+  'against the profile as it is, one measured right after the other': 'par rapport au profil tel qu\'il est, l\'un mesuré juste après l\'autre',
+  'against the profile as it is; this tuning was not checked at the end': 'par rapport au profil tel qu\'il est; ce réglage n\'a pas été vérifié à la fin',
+  'RAM in use': 'RAM utilisée',
+  '{n} setting to change': '{n} réglage à changer',
+  '{n} settings to change': '{n} réglages à changer',
+  'Programs in memory': 'Programmes en mémoire',
+  'application': 'application',
+  'service': 'service',
+  'system': 'système',
+  'Outside Basalt and the system, the programs listed here hold {size} of RAM.': 'Hors Basalt et le système, les programmes listés ici occupent {size} de RAM.',
+  'Show the system\'s own too': 'Montrer aussi ceux du système',
+  'Grouped by program, the heaviest first. The RAM is what each holds now; closing one frees about that much, less what it shares with others.': 'Regroupés par programme, les plus lourds d\'abord. La RAM est ce que chacun occupe maintenant; en fermer un libère à peu près autant, moins ce qu\'il partage avec d\'autres.',
+  'The driver gives no VRAM figure per program here.': 'Le pilote ne donne pas ici de chiffre de VRAM par programme.',
+  'Program': 'Programme',
+  'Processes': 'Processus',
+  '{n} lighter programs are not shown.': '{n} programmes plus légers ne sont pas montrés.',
+  'Startup': 'Démarrage',
+  'None: Basalt stays stopped': 'Aucun: Basalt reste arrêté',
+  'This profile will start with Basalt Control': 'Ce profil démarrera avec Basalt Control',
+  'No profile will start with Basalt Control': 'Aucun profil ne démarrera avec Basalt Control',
+  'config.json names "{name}", which is no profile any more: nothing is started. Choose one here.': 'config.json nomme « {name} », qui n\'est plus un profil: rien n\'est démarré. Choisissez-en un ici.',
+  'It is started when Basalt Control starts, and again when the busy state ends. Choosing here starts or stops nothing now.': 'Il est démarré au lancement de Basalt Control, et de nouveau quand l\'état occupé prend fin. Choisir ici ne démarre ni n\'arrête rien maintenant.',
+  'The requests are not the built-in ones: a tuning made with them does not compare with the others': 'Les requêtes ne sont pas celles d\'origine: un réglage fait avec elles ne se compare pas aux autres',
+  'custom tests': 'tests personnalisés',
+  'Test settings': 'Paramètres des tests',
+  '(a generated Python module of 14 small functions)': '(un module Python généré, de 14 petites fonctions)',
+  '(generated words, as many as "Text to read" asks)': '(des mots générés, autant que « Texte à lire » en demande)',
+  'Tokens written at most': 'Tokens écrits au plus',
+  'Test settings saved': 'Paramètres des tests enregistrés',
+  'What each start of Basalt is measured with. An empty field uses the built-in text, shown in grey. Speeds measured with different texts do not compare: change them between two tunings, not to compare two.': 'Ce avec quoi chaque démarrage de Basalt est mesuré. Un champ vide utilise le texte d\'origine, montré en gris. Des vitesses mesurées avec des textes différents ne se comparent pas: changez-les entre deux réglages, pas pour en comparer deux.',
+  'Writing: the question': 'Écriture: la question',
+  'A question that calls for a long answer in prose. The speed of the answer is the "Writing" column.': 'Une question qui appelle une longue réponse en prose. La vitesse de la réponse est la colonne « Écriture ».',
+  'Rewriting: the instruction and the text': 'Réécriture: la consigne et le texte',
+  'The model gives back a text it was given, with a small change: what editing a file looks like. Paste a file of your own to measure on your kind of code. Keep it shorter than the tokens written, or the answer stops before the end (which is fine for a speed).': 'Le modèle rend un texte qu\'il a reçu, avec une petite modification: ce à quoi ressemble l\'édition d\'un fichier. Collez un fichier à vous pour mesurer sur votre genre de code. Gardez-le plus court que les tokens écrits, sinon la réponse s\'arrête avant la fin (ce qui convient pour une vitesse).',
+  'Reading: the text': 'Lecture: le texte',
+  'The text whose reading is timed. Generated words are the hardest case; a real document or a real code base says more about your use. With a text of your own, "Text to read" (short, medium, long) no longer applies.': 'Le texte dont la lecture est chronométrée. Des mots générés sont le cas le plus dur; un vrai document ou une vraie base de code en dit plus sur votre usage. Avec un texte à vous, « Texte à lire » (court, moyen, long) ne s\'applique plus.',
+  'Least gain to keep a value': 'Gain minimal pour garder une valeur',
+  'In percent. The threshold is one and a half times the noise measured at the start, and never under this.': 'En pourcentage. Le seuil vaut une fois et demie le bruit mesuré au départ, et jamais moins que ceci.',
+  'Back to the built-in tests': 'Revenir aux tests d\'origine',
+  'Up to {n} starts of Basalt, about {m} min (a rough figure: it depends on how long the model takes to load).': 'Jusqu\'à {n} démarrages de Basalt, environ {m} min (ordre de grandeur: cela dépend du temps de chargement du modèle).',
+  'Basalt is started with the profile as it is, then once for each value tried, and measured each time: writing speed on a long answer and on code given back with a small change, reading speed on a long text. The profile is measured twice first, to know how much two measures of the same thing differ; a value is kept only when it beats what is kept so far by more than that. At the end, the profile as it is and the suggested settings are measured again one after the other. The result is a suggestion: nothing changes in your profile until you apply it.': 'Basalt est démarré avec le profil tel qu\'il est, puis une fois par valeur essayée, et mesuré à chaque fois: vitesse d\'écriture sur une longue réponse et sur du code rendu avec une petite modification, vitesse de lecture sur un long texte. Le profil est d\'abord mesuré deux fois, pour savoir de combien deux mesures de la même chose diffèrent; une valeur n\'est gardée que si elle dépasse de plus que cela ce qui est gardé jusque-là. À la fin, le profil tel qu\'il est et les réglages suggérés sont mesurés de nouveau l\'un après l\'autre. Le résultat est une suggestion: rien ne change dans votre profil tant que vous ne l\'appliquez pas.',
+  'Tokens written per second when the answer gives back code it was given, with a small change: what editing a file looks like': 'Tokens écrits par seconde quand la réponse rend du code qu\'elle a reçu, avec une petite modification: ce à quoi ressemble l\'édition d\'un fichier',
+  'Rewriting': 'Réécriture',
+  'Against what was kept when this value was tried: this is what decides': 'Par rapport à ce qui était gardé quand cette valeur a été essayée: c\'est ce qui décide',
+  'Against the kept': 'Par rapport au gardé',
+  'A gain no larger than what two measures of the same settings differ by': 'Un gain pas plus grand que l\'écart entre deux mesures des mêmes réglages',
+  'within the noise': 'dans le bruit',
+  'Two measures of the profile as it is differed by {a}: a value had to gain more than {b} to be kept.': 'Deux mesures du profil tel qu\'il est différaient de {a}: une valeur devait gagner plus de {b} pour être gardée.',
+  'Nothing beat the profile as it is by more than {b}: for these measures it is already well set.': 'Rien n\'a dépassé le profil tel qu\'il est de plus de {b}: pour ces mesures, il est déjà bien réglé.',
+  'Suggested settings': 'Réglages suggérés',
+  'Difference': 'Écart',
+  'Check: both measured again, one after the other': 'Vérification: les deux mesurés de nouveau, l\'un après l\'autre',
+  'confirmed': 'confirmé',
+  'not confirmed': 'non confirmé',
+  'Measured side by side, the suggested settings do not beat the profile by more than the noise ({b}). The gains above were probably chance: applying them is not advised.': 'Mesurés côte à côte, les réglages suggérés ne dépassent pas le profil de plus que le bruit ({b}). Les gains ci-dessus relevaient sans doute du hasard: les appliquer n\'est pas conseillé.',
+  'Suggested: {g} against the profile as it is, checked': 'Suggéré: {g} par rapport au profil tel qu\'il est, vérifié',
+  'Cancelling after the measure going on…': 'Annulation après la mesure en cours…',
+  'Measures per value': 'Mesures par valeur',
+  'What counts most': 'Ce qui compte le plus',
+  'Writing speed': 'Vitesse d\'écriture',
+  'Reading speed': 'Vitesse de lecture',
+  'Text to read': 'Texte à lire',
+  'short': 'court',
+  'medium': 'moyen',
+  'long': 'long',
+  'The running model is stopped during the tuning, then its profile is restarted at the end. Leave the PC alone meanwhile: a game or another program on the card would distort the measures.': 'Le modèle en cours est arrêté pendant le réglage, puis son profil est relancé à la fin. Laissez le PC tranquille pendant ce temps: un jeu ou un autre programme sur la carte fausserait les mesures.',
+  'running': 'en cours',
+  'cancelled': 'annulé',
+  'applied': 'appliqué',
+  'Setting': 'Réglage',
+  'Value': 'Valeur',
+  'Loading': 'Chargement',
+  'Writing': 'Écriture',
+  'Reading': 'Lecture',
+  'Tokens written per second, on a long answer': 'Tokens écrits par seconde, sur une longue réponse',
+  'Tokens read per second, on a long text': 'Tokens lus par seconde, sur un long texte',
+  'Against the start': 'Par rapport au départ',
+  'reference': 'référence',
+  'kept': 'gardé',
+  'no gain': 'pas de gain',
+  'Profile as it is': 'Profil tel qu\'il est',
+  'Can change the answers': 'Peut changer les réponses',
+  'Speeds in tokens per second, the median of {n} measures; the text read is about {k} tokens. Each line is measured on top of the values kept above it.': 'Vitesses en tokens par seconde, médiane de {n} mesures; le texte lu fait environ {k} tokens. Chaque ligne est mesurée par-dessus les valeurs gardées au-dessus d\'elle.',
+  'The profile as it is could not be measured: nothing was tried.': 'Le profil tel qu\'il est n\'a pas pu être mesuré: rien n\'a été essayé.',
+  'Cancelled before anything beat the profile as it is.': 'Annulé avant qu\'une valeur ne dépasse le profil tel qu\'il est.',
+  'Suggested: {g} against the profile as it is': 'Suggestion: {g} par rapport au profil tel qu\'il est',
+  'One of these values can change what the model answers: compare the quality in the Benchmark tab before keeping it.': 'L\'une de ces valeurs peut changer ce que répond le modèle: comparez la qualité dans l\'onglet Banc d\'essai avant de la garder.',
+  'Apply to "{name}"': 'Appliquer à « {name} »',
+  'Profile updated': 'Profil mis à jour',
+  'Save as a new profile': 'Enregistrer comme nouveau profil',
+  'New profile created': 'Nouveau profil créé',
+  'Your choice: nothing is applied by itself. It takes effect the next time the profile starts.': 'À vous de choisir: rien n\'est appliqué tout seul. L\'effet arrive au prochain démarrage du profil.',
+  'Starts': 'Démarrages',
+  'Gain': 'Gain'
 };
 function t(s, vars) {
   var out = LANG === 'fr' && Object.prototype.hasOwnProperty.call(FR, s) ? FR[s] : s;
@@ -697,7 +840,7 @@ $('tok').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('to
 
 // ---------- state ----------
 var tab = location.hash.slice(1) || 'dash';
-var TABS = [['dash', t('Dashboard')], ['console', t('Console')], ['profiles', t('Profiles')], ['models', t('Models')], ['bench', t('Benchmark')], ['system', t('System')]];
+var TABS = [['dash', t('Dashboard')], ['console', t('Console')], ['profiles', t('Profiles')], ['models', t('Models')], ['bench', t('Benchmark')], ['tune', t('Tuning')], ['system', t('System')]];
 var S = { status: null, profiles: [], schema: null, packs: [], ggufs: [], logNext: 0, sel: null, dirty: false, jobView: null };
 var timers = [];
 function every(ms, fn) { fn(); timers.push(setInterval(function () { if (!document.hidden) fn(); }, ms)); }
@@ -708,7 +851,7 @@ function show(name) {
   TABS.forEach(function (t) { $('nav').appendChild(h('button', { class: t[0] === name ? 'on' : '', text: t[1], onclick: function () { show(t[0]); } })); });
   var m = clear($('main'));
   $('consoleHost').classList.toggle('hide', name !== 'console'); $('main').classList.toggle('hide', name === 'console');
-  ({ bench: viewBench, console: viewConsole, dash: viewDash, profiles: viewProfiles, models: viewModels, system: viewSystem })[name](m);
+  ({ bench: viewBench, tune: viewTune, console: viewConsole, dash: viewDash, profiles: viewProfiles, models: viewModels, system: viewSystem })[name](m);
 }
 function phaseInfo(st) {
   var b = st.basalt, hl = st.health;
@@ -885,37 +1028,46 @@ function viewBench(m) {
     // Ranked by the score: the place shows beside each name, the columns keep the order of the run.
     var totals = stats.map(total), order = totals.map(function (v, i) { return [v, i]; }).filter(function (p) { return p[0] != null; }).sort(function (x, y) { return y[0] - x[0]; }), place = {};
     order.forEach(function (p, k) { place[p[1]] = k + 1; });
-    var tb = h('table', { class: 'score', style: 'margin-top:6px' }), hr = h('tr', null, h('th'));
-    stats.forEach(function (s, i) {
-      hr.appendChild(h('th', null, h('span', { text: s.c.profile }), place[i] && order.length > 1 ? h('span', { class: 'pill ' + (place[i] === 1 ? 'ok' : ''), style: 'margin-left:8px;font-size:11.5px;padding:1px 8px', text: '#' + place[i] }) : null));
-    });
-    tb.appendChild(hr);
-    // values: one per profile (null: nothing to show); best: 'max', 'min' or none; bar: the value on a 0-100 scale, drawn under it.
-    function line(label, hint, values, show, best, big, bar) {
-      var nums = values.filter(function (v) { return v != null; }), top = !best || nums.length < 2 ? null : (best === 'max' ? Math.max : Math.min).apply(null, nums);
-      var tr = h('tr', null, h('td', { title: hint }, h('div', { style: big ? 'font-weight:600' : '', text: label }), hint && big ? h('div', { class: 'dim', style: 'font-size:12px', text: hint }) : null));
-      values.forEach(function (v, i) {
-        var isTop = top != null && v != null && Math.abs(v - top) < 1e-9, td = h('td', { title: hint });
-        if (v == null) td.appendChild(h('span', { class: 'dim', text: '—' }));
-        else {
-          td.appendChild(h('span', { class: isTop ? 'ok' : '', style: (big ? 'font-size:24px;' : '') + (isTop || big ? 'font-weight:600' : ''), text: show(v, stats[i]) }));
-          if (bar) td.appendChild(h('div', { style: 'margin-top:4px;height:' + (big ? 6 : 4) + 'px;max-width:220px;border-radius:3px;background:var(--line);overflow:hidden' },
-            h('div', { style: 'height:100%;border-radius:3px;width:' + Math.max(0, Math.min(100, bar(v))).toFixed(1) + '%;background:var(' + (isTop ? '--ok' : '--accent') + ');opacity:' + (isTop ? '1' : '.75') })));
-        }
-        tr.appendChild(td);
-      });
-      tb.appendChild(tr);
-    }
+    // One card per profile: the score, the three marks it is made of, then what goes with them.
+    var cards = h('div', { class: 'bcols' });
     var pct = function (k) { return function (v, s) { var m = margin(v, s[k + 'N']); return (100 * v).toFixed(1) + '%' + (m != null ? ' ± ' + m.toFixed(0) : ''); }; };
-    var same = function (v) { return v; }, hundred = function (v) { return 100 * v; };
-    line(t('Overall score'), t('out of 100, from the three marks below and the weights'), totals, function (v) { return v.toFixed(1); }, 'max', true, same);
-    line(t('Code quality'), t('Mean pass rate of the code benchmarks (HumanEval+, MBPP+). ± is the 95% margin for the number of problems run: a gap smaller than it may be chance.'), stats.map(function (s) { return s.code; }), pct('code'), 'max', false, hundred);
-    line(t('Tool-call quality'), t('Mean pass rate of the BFCL categories. ± is the 95% margin for the number of problems run: a gap smaller than it may be chance.'), stats.map(function (s) { return s.tools; }), pct('tools'), 'max', false, hundred);
-    line(t('Speed'), t('100 for the fastest profile of this run; the others in proportion to their time per request, thinking included.'), stats.map(function (s) { return s.speed; }), function (v, s) { return v.toFixed(0) + ' · ' + t('{s} s per request', { s: s.perReq.toFixed(1) }); }, 'max', false, same);
-    line(t('Throughput on long answers'), t('Tokens per second on the requests outside the benchmarks, whose answers run to thousands of tokens.'), stats.map(function (s) { return s.longTok; }), function (v) { return t('{n} tok/s', { n: v.toFixed(0) }); }, 'max');
-    line(t('Problems passed per minute'), t('Problems passed over the minutes spent generating.'), stats.map(function (s) { return s.perMin; }), function (v) { return v.toFixed(1); }, 'max');
-    line(t('Share of thinking'), t('Part of the output tokens spent thinking before the answer.'), stats.map(function (s) { return s.think; }), function (v) { return v.toFixed(0) + '%'; }, null);
-    line(t('Tokens per request'), t('Output tokens per request on average, thinking included.'), stats.map(function (s) { return s.tokReq; }), function (v) { return v.toFixed(0); }, null);
+    // The best value of a line, when at least two profiles have one.
+    function topOf(values, best) {
+      var nums = values.filter(function (v) { return v != null; });
+      return !best || nums.length < 2 ? null : (best === 'max' ? Math.max : Math.min).apply(null, nums);
+    }
+    var marks = [
+      ['k0', t('Code quality'), t('Mean pass rate of the code benchmarks (HumanEval+, MBPP+). ± is the 95% margin for the number of problems run: a gap smaller than it may be chance.'), stats.map(function (s) { return s.code; }), pct('code'), function (v) { return 100 * v; }],
+      ['k1', t('Tool-call quality'), t('Mean pass rate of the BFCL categories. ± is the 95% margin for the number of problems run: a gap smaller than it may be chance.'), stats.map(function (s) { return s.tools; }), pct('tools'), function (v) { return 100 * v; }],
+      ['k2', t('Speed'), t('100 for the fastest profile of this run; the others in proportion to their time per request, thinking included.'), stats.map(function (s) { return s.speed; }), function (v, s) { return v.toFixed(0) + ' · ' + t('{s} s per request', { s: s.perReq.toFixed(1) }); }, function (v) { return v; }]];
+    var extras = [
+      [t('Throughput on long answers'), t('Tokens per second on the requests outside the benchmarks, whose answers run to thousands of tokens.'), stats.map(function (s) { return s.longTok; }), function (v) { return t('{n} tok/s', { n: v.toFixed(0) }); }, 'max'],
+      [t('Problems passed per minute'), t('Problems passed over the minutes spent generating.'), stats.map(function (s) { return s.perMin; }), function (v) { return v.toFixed(1); }, 'max'],
+      [t('Share of thinking'), t('Part of the output tokens spent thinking before the answer.'), stats.map(function (s) { return s.think; }), function (v) { return v.toFixed(0) + '%'; }, null],
+      [t('Tokens per request'), t('Output tokens per request on average, thinking included.'), stats.map(function (s) { return s.tokReq; }), function (v) { return v.toFixed(0); }, null]];
+    var same = function (a, b) { return a != null && b != null && Math.abs(a - b) < 1e-9; };
+    stats.forEach(function (s, i) {
+      var first = place[i] === 1 && order.length > 1, v = totals[i];
+      var card = h('div', { class: 'bcol' + (first ? ' win' : '') },
+        h('div', { class: 'kv', style: 'align-items:center' }, h('span', { class: 'dim', style: 'font-weight:600', text: s.c.profile }), place[i] && order.length > 1 ? h('span', { class: 'pill ' + (first ? 'ok' : ''), style: 'font-size:11.5px;padding:1px 8px', text: '#' + place[i] }) : null),
+        h('div', { class: 'bscore', title: t('out of 100, from the three marks below and the weights'), text: v == null ? '—' : v.toFixed(1) }),
+        h('div', { class: 'dim', style: 'font-size:12px', text: t('Overall score, out of 100') }),
+        h('div', { class: 'bar main' }, h('i', { style: 'width:' + (v == null ? 0 : Math.max(0, Math.min(100, v))).toFixed(1) + '%' })));
+      marks.forEach(function (m) {
+        var x = m[3][i], best = same(x, topOf(m[3], 'max'));
+        add(card, h('div', { class: 'bmark', title: m[2] },
+          h('div', { class: 'kv' }, h('span', { class: 'dim', text: m[1] }), x == null ? h('span', { class: 'dim', text: '—' }) : h('strong', { class: best ? 'ok' : '', text: m[4](x, s) })),
+          h('div', { class: 'bar thin ' + m[0] }, h('i', { style: 'width:' + (x == null ? 0 : Math.max(0, Math.min(100, m[5](x)))).toFixed(1) + '%' }))));
+      });
+      var more = h('div', { class: 'bmore' });
+      extras.forEach(function (e) {
+        var x = e[2][i], best = same(x, topOf(e[2], e[4]));
+        more.appendChild(h('div', { class: 'kv', title: e[1] }, h('span', { class: 'dim', text: e[0] }), x == null ? h('span', { class: 'dim', text: '—' }) : h('span', { class: best ? 'ok' : '', style: best ? 'font-weight:600' : '', text: e[3](x, s) })));
+      });
+      card.appendChild(more);
+      cards.appendChild(card);
+    });
+    var tb = cards;
     // The weights: a few ready-made choices, then each weight by steps; the bar shows the share each one ends up with.
     function setWeights(w) { weights = { code: w.code, tools: w.tools, speed: w.speed }; localStorage.setItem('bc-bench-weights', JSON.stringify(weights)); drawScores(r, groups, box); }
     var parts = [['code', t('Code'), '#f0803c'], ['tools', t('Tools'), '#6aa9ff'], ['speed', t('Speed'), '#b58cf0']];
@@ -1061,6 +1213,256 @@ function viewBench(m) {
     }, function () {});
   }
   Promise.all([api('GET', '/profiles'), api('GET', '/bench')]).then(function (a) { drawSetup(a[0], a[1].tasks, a[1].suites, a[1].code_tests_allowed !== false); every(2000, poll); }, function (e) { toast(e.message, true); });
+}
+
+// ---------- tuning ----------
+// One model of a profile, started once per candidate value of each ticked setting and measured each time. What comes
+// out is a suggestion: the profile changes only when the user applies it.
+function viewTune(m) {
+  var setup = h('div', { class: 'card' }, h('h2', { text: t('Find the fastest settings for this machine') })), setupBody = h('div');
+  var resCard = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Result') })), resBody = h('div', null, h('div', { class: 'dim', text: t('No results shown.') }));
+  var histCard = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Past tunings') })), histBody = h('div');
+  setup.appendChild(setupBody); resCard.appendChild(resBody); histCard.appendChild(histBody);
+  add(m, [setup, resCard, histCard]);
+  var profiles = [], pid = null, model = '', dims = [], dsel = {}, shown = null, lastDrawn = '', lastHist = '', wasBusy = false;
+  var repeats = 3, weight = 60, words = 6000, goBtn, stopBtn, dimBox = h('div'), estimate = h('span', { class: 'dim' });
+  var customPill = h('span', { class: 'pill warn hide', style: 'font-size:11.5px;padding:1px 8px', title: t('The requests are not the built-in ones: a tuning made with them does not compare with the others'), text: t('custom tests') });
+  // The requests the measures are made with, in a dialog of the page.
+  function openTests() {
+    api('GET', '/tune/tests').then(function (r) {
+      var s = r.tests, back = h('div', { class: 'modal-back' }), box = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Test settings') });
+      function close() { document.removeEventListener('keydown', onKey); back.remove(); }
+      function onKey(e) { if (e.key === 'Escape') close(); }
+      function area(rows, value, placeholder) { var a = h('textarea', { rows: rows, placeholder: placeholder, spellcheck: 'false' }); a.value = value; return a; }
+      function num(value, min, max, step) { return h('input', { type: 'number', min: String(min), max: String(max), step: String(step || 1), value: String(value), style: 'width:90px' }); }
+      function field(label, hint) { var f = h('div', { class: 'field' }, h('label', { text: label }), h('div', { class: 'dim', text: hint })); for (var i = 2; i < arguments.length; i++) f.appendChild(arguments[i]); return f; }
+      var wp = area(3, s.write_prompt, r.builtin.write_prompt), wt = num(s.write_tokens, 50, 4000, 50);
+      var rp = area(2, s.rewrite_prompt, r.builtin.rewrite_prompt), rx = area(6, s.rewrite_text, t('(a generated Python module of 14 small functions)')), rt = num(s.rewrite_tokens, 50, 4000, 50);
+      var rd = area(6, s.read_text, t('(generated words, as many as "Text to read" asks)')), mg = num(s.min_gain_pct, 0.5, 20, 0.5);
+      var tokens = function (input) { return h('div', { class: 'row', style: 'margin-top:6px' }, h('span', { class: 'dim', text: t('Tokens written at most') }), input); };
+      function send(body) { run(api('PUT', '/tune/tests', body), t('Test settings saved')).then(function (x) { customPill.classList.toggle('hide', !x.custom); close(); }, function () {}); }
+      add(box, [h('h3', { text: t('Test settings') }),
+        h('div', { class: 'dim', text: t('What each start of Basalt is measured with. An empty field uses the built-in text, shown in grey. Speeds measured with different texts do not compare: change them between two tunings, not to compare two.') }),
+        field(t('Writing: the question'), t('A question that calls for a long answer in prose. The speed of the answer is the "Writing" column.'), wp, tokens(wt)),
+        field(t('Rewriting: the instruction and the text'), t('The model gives back a text it was given, with a small change: what editing a file looks like. Paste a file of your own to measure on your kind of code. Keep it shorter than the tokens written, or the answer stops before the end (which is fine for a speed).'), rp, h('div', { style: 'height:6px' }), rx, tokens(rt)),
+        field(t('Reading: the text'), t('The text whose reading is timed. Generated words are the hardest case; a real document or a real code base says more about your use. With a text of your own, "Text to read" (short, medium, long) no longer applies.'), rd),
+        field(t('Least gain to keep a value'), t('In percent. The threshold is one and a half times the noise measured at the start, and never under this.'), h('div', { class: 'row' }, mg, h('span', { class: 'dim', text: '%' }))),
+        h('div', { class: 'row', style: 'margin-top:18px' },
+          h('button', { class: 'primary', text: t('Save'), onclick: function () { send({ write_prompt: wp.value, write_tokens: +wt.value || 400, rewrite_prompt: rp.value, rewrite_text: rx.value, rewrite_tokens: +rt.value || 400, read_text: rd.value, min_gain_pct: +mg.value || 2 }); } }),
+          h('button', { text: t('Cancel'), onclick: close }),
+          h('span', { style: 'flex:1' }),
+          h('button', { text: t('Back to the built-in tests'), onclick: function () { send({}); } }))]);
+      back.appendChild(box); back.addEventListener('mousedown', function (e) { if (e.target === back) close(); });
+      document.addEventListener('keydown', onKey); document.body.appendChild(back); wp.focus();
+    }, function (e) { toast(e.message, true); });
+  }
+  function nameOf(e) { return (e.alias || '').trim() || String(e.model).split(/[\\/]/).pop(); }
+  function shownValue(v) { return v === null || v === undefined ? t('default') : v === true ? t('on') : v === false ? t('off') : String(v); }
+  function n1(x) { return x === null || x === undefined ? '–' : x.toLocaleString(LOCALE, { maximumFractionDigits: x < 100 ? 1 : 0 }); }
+  function mib(x) { return x === null || x === undefined ? '–' : (x / 1024).toLocaleString(LOCALE, { maximumFractionDigits: 1 }) + ' ' + t('GiB'); }
+  function gain(s) { var p = (s - 1) * 100; return (p >= 0 ? '+' : '') + p.toLocaleString(LOCALE, { maximumFractionDigits: 1 }) + ' %'; }
+  function seg(items, value, onpick) {
+    var box = h('div', { class: 'seg' });
+    items.forEach(function (it) {
+      box.appendChild(h('button', { type: 'button', class: it[0] === value ? 'on' : '', text: it[1], onclick: function () {
+        Array.prototype.forEach.call(box.children, function (b) { b.classList.remove('on'); }); this.classList.add('on'); onpick(it[0]);
+      } }));
+    });
+    return box;
+  }
+  // The values a tuning tries: those that are not the one in place. Four more starts go with them: the profile as it
+  // is twice at the beginning (the second says how noisy the measures are), then both ends again to check the result.
+  function tries() {
+    return dims.filter(function (d) { return dsel[d.key]; }).reduce(function (n, d) {
+      return n + d.values.filter(function (v) { return JSON.stringify(v) !== JSON.stringify(d.current); }).length;
+    }, 0);
+  }
+  function drawEstimate() {
+    var k = tries(), n = k + 4, minutes = Math.max(1, Math.round(n * (40 + repeats * (20 + words / 500)) / 60));
+    estimate.textContent = !k ? t('Tick at least one setting.') : t('Up to {n} starts of Basalt, about {m} min (a rough figure: it depends on how long the model takes to load).', { n: n, m: minutes });
+    if (goBtn) goBtn.disabled = !k || wasBusy;
+  }
+  function drawDims() {
+    clear(dimBox);
+    if (!dims.length) {
+      dimBox.appendChild(h('div', { class: 'dim', style: 'margin-top:10px', text: t('Nothing to tune for this model: this version does not know its engine, or the installed Basalt has no flag table.') }));
+      drawEstimate(); return;
+    }
+    [[true, t('Same answers: only the speed changes')], [false, t('Can change the answers: left out unless you tick them')]].forEach(function (g) {
+      var list = dims.filter(function (d) { return d.exact === g[0]; });
+      if (!list.length) return;
+      dimBox.appendChild(h('div', { class: g[0] ? 'dim' : 'warn', style: 'margin:14px 0 4px;font-size:12.5px;font-weight:600', text: g[1] }));
+      list.forEach(function (d) {
+        var c = h('input', { type: 'checkbox', checked: !!dsel[d.key], onchange: function () { dsel[d.key] = c.checked; drawEstimate(); } });
+        var vals = h('span', { style: 'display:inline-flex;gap:4px;flex-wrap:wrap' });
+        d.values.forEach(function (v) {
+          var here = JSON.stringify(v) === JSON.stringify(d.current);
+          vals.appendChild(h('span', { class: 'pill' + (here ? ' ok' : ''), style: 'font-size:11.5px;padding:1px 8px', title: here ? t('The value in place') : '', text: shownValue(v) }));
+        });
+        dimBox.appendChild(h('label', { style: 'display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)' },
+          c, h('span', { class: 'row', style: 'gap:8px' }, h('span', { text: d.title }), h('span', { class: 'mono dim', text: d.key }), vals),
+          h('span'), h('span', { class: 'dim', style: 'font-size:12.5px', text: d.note })));
+      });
+    });
+    drawEstimate();
+  }
+  function loadDims() {
+    dims = []; drawDims();
+    if (!pid) return;
+    var want = pid + '|' + model;
+    api('GET', '/tune?profile_id=' + encodeURIComponent(pid) + (model ? '&model=' + encodeURIComponent(model) : '')).then(function (r) {
+      if (want !== pid + '|' + model) return;
+      dims = r.dims || []; dsel = {};
+      dims.forEach(function (d) { dsel[d.key] = d.exact; });
+      drawDims();
+    }, function (e) { toast(e.message, true); });
+  }
+  function drawSetup() {
+    clear(setupBody);
+    if (!profiles.length) { setupBody.appendChild(h('div', { class: 'dim', text: t('No profile yet: create one first (Profiles).') })); return; }
+    var running = S.status && S.status.basalt && S.status.basalt.profile_id;
+    pid = (profiles.filter(function (p) { return p.id === running; })[0] || profiles[0]).id;
+    var modelBox = h('span');
+    function drawModels() {
+      clear(modelBox);
+      var p = profiles.filter(function (x) { return x.id === pid; })[0];
+      model = p.models.length > 1 ? nameOf(p.models[0]) : '';
+      if (p.models.length > 1) {
+        add(modelBox, [h('span', { class: 'dim', style: 'margin:0 6px 0 10px', text: t('Model') }),
+          picker(p.models.map(function (e) { return { value: nameOf(e), label: nameOf(e) }; }), model, { onchange: function (v) { model = v; loadDims(); } })]);
+      }
+      loadDims();
+    }
+    goBtn = h('button', { class: 'primary', text: t('Start the tuning'), onclick: function () {
+      var keys = dims.filter(function (d) { return dsel[d.key]; }).map(function (d) { return d.key; });
+      run(api('POST', '/tune', { profile_id: pid, model: model, dims: keys, repeats: repeats, decode_weight: weight, prompt_words: words }), t('Tuning started')).then(function () { shown = null; poll(); }, function () {});
+    } });
+    stopBtn = h('button', { class: 'hide', text: t('Cancel'), onclick: function () { run(api('POST', '/tune/cancel'), t('Cancelling after the measure going on…')).then(poll, function () {}); } });
+    add(setupBody, [
+      h('div', { class: 'dim', style: 'margin-bottom:10px', text: t('Basalt is started with the profile as it is, then once for each value tried, and measured each time: writing speed on a long answer and on code given back with a small change, reading speed on a long text. The profile is measured twice first, to know how much two measures of the same thing differ; a value is kept only when it beats what is kept so far by more than that. At the end, the profile as it is and the suggested settings are measured again one after the other. The result is a suggestion: nothing changes in your profile until you apply it.') }),
+      h('div', { class: 'row' }, h('span', { class: 'dim', text: t('Profile') }),
+        picker(profiles.map(function (p) { return { value: p.id, label: p.name }; }), pid, { onchange: function (v) { pid = v; drawModels(); } }), modelBox),
+      dimBox,
+      h('div', { class: 'row', style: 'margin-top:14px' }, h('span', { class: 'dim', text: t('Measures per value') }),
+        seg([[1, '1'], [3, '3'], [5, '5']], repeats, function (v) { repeats = v; drawEstimate(); }),
+        h('span', { class: 'dim', style: 'margin-left:10px', text: t('What counts most') }),
+        seg([[85, t('Writing speed')], [60, t('Balanced')], [30, t('Reading speed')]], weight, function (v) { weight = v; }),
+        h('span', { class: 'dim', style: 'margin-left:10px', text: t('Text to read') }),
+        seg([[1500, t('short')], [6000, t('medium')], [20000, t('long')]], words, function (v) { words = v; drawEstimate(); }),
+        h('span', { style: 'flex:1' }), customPill,
+        h('button', { type: 'button', title: t('Test settings'), 'aria-label': t('Test settings'), style: 'font-size:16px;line-height:1;padding:5px 9px', text: '⚙', onclick: openTests })),
+      h('div', { class: 'row', style: 'margin-top:12px' }, goBtn, stopBtn, estimate),
+      h('div', { class: 'dim', style: 'margin-top:8px;font-size:12.5px', text: t('The running model is stopped during the tuning, then its profile is restarted at the end. Leave the PC alone meanwhile: a game or another program on the card would distort the measures.') })]);
+    drawModels();
+  }
+  function drawRun(r) {
+    var key = JSON.stringify(r); if (key === lastDrawn) return; lastDrawn = key;
+    clear(resBody);
+    var live = r.status === 'running', done = (r.baseline ? 1 : 0) + (r.noise_pct != null ? 1 : 0) + r.trials.length;
+    var pct = function (x) { return x.toLocaleString(LOCALE, { maximumFractionDigits: 1 }) + ' %'; };
+    add(resBody, h('div', { class: 'row' }, h('strong', { text: r.profile + (r.model ? ' · ' + r.model : '') }),
+      h('span', { class: 'dim', text: new Date(r.started * 1000).toLocaleString(LOCALE) }),
+      h('span', { class: 'pill ' + (live ? 'warn' : r.status === 'done' ? 'ok' : ''), text: live ? t('running') : r.status === 'done' ? t('done') : t('cancelled') }),
+      r.custom_tests ? h('span', { class: 'pill warn', title: t('The requests are not the built-in ones: a tuning made with them does not compare with the others'), text: t('custom tests') }) : null,
+      r.applied ? h('span', { class: 'pill ok', text: t('applied') }) : null));
+    if (live) {
+      add(resBody, [h('div', { class: 'dim', style: 'margin-top:8px', text: r.step }),
+        h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.round(100 * done / Math.max(1, r.total)) + '%' }))]);
+    }
+    var tb = h('table', { style: 'margin-top:10px' }, h('tr', null, h('th', { text: t('Setting') }), h('th', { text: t('Value') }), h('th', { class: 'num', text: t('Loading') }),
+      h('th', { class: 'num', title: t('Tokens written per second, on a long answer'), text: t('Writing') }), h('th', { class: 'num', title: t('Tokens written per second when the answer gives back code it was given, with a small change: what editing a file looks like'), text: t('Rewriting') }), h('th', { class: 'num', title: t('Tokens read per second, on a long text'), text: t('Reading') }),
+      h('th', { class: 'num', text: 'VRAM' }), h('th', { class: 'num', text: 'RAM' }), h('th', { class: 'num', title: t('Against what was kept when this value was tried: this is what decides'), text: t('Against the kept') }), h('th', { class: 'num', text: t('Against the start') }), h('th')));
+    function row(x, first) {
+      var verdict = x.error ? h('span', { class: 'pill err', title: x.error, text: t('failed') })
+        : first ? h('span', { class: 'dim', text: t('reference') })
+        : x.kept ? h('span', { class: 'pill ok', text: t('kept') })
+        : x.over_best != null && x.over_best > 1.005 ? h('span', { class: 'dim', title: t('A gain no larger than what two measures of the same settings differ by'), text: t('within the noise') }) : h('span', { class: 'dim', text: t('no gain') });
+      tb.appendChild(h('tr', null,
+        h('td', null, first ? t('Profile as it is') : (x.title || x.key), !first && x.exact === false ? h('span', { class: 'warn', title: t('Can change the answers'), text: ' ⚠' }) : null),
+        h('td', { class: 'mono', text: first ? '' : shownValue(x.value) }),
+        h('td', { class: 'num', text: x.load_seconds == null ? '–' : n1(x.load_seconds) + ' s' }),
+        h('td', { class: 'num', text: n1(x.decode_tok_s) }), h('td', { class: 'num', text: n1(x.code_tok_s) }), h('td', { class: 'num', text: n1(x.prompt_tok_s) }),
+        h('td', { class: 'num dim', text: mib(x.vram_mib) }), h('td', { class: 'num dim', text: mib(x.ram_mib) }),
+        h('td', { class: 'num ' + (first || x.over_best == null ? 'dim' : x.kept ? 'ok' : x.over_best < 1 - (r.threshold_pct || 2) / 100 ? 'err' : ''), text: first || x.over_best == null ? '–' : gain(x.over_best) }),
+        h('td', { class: 'num dim', text: x.score == null ? '–' : first ? '–' : gain(x.score) }),
+        h('td', { class: 'num' }, verdict)));
+      if (x.error) tb.appendChild(h('tr', null, h('td', { colspan: '11', class: 'err', style: 'font-size:12.5px', text: x.error })));
+    }
+    if (r.baseline) row(r.baseline, true);
+    r.trials.forEach(function (x) { row(x, false); });
+    resBody.appendChild(tb);
+    if (r.baseline && r.baseline.prompt_tokens) resBody.appendChild(h('div', { class: 'dim', style: 'margin-top:6px;font-size:12.5px', text: t('Speeds in tokens per second, the median of {n} measures; the text read is about {k} tokens. Each line is measured on top of the values kept above it.', { n: r.repeats, k: r.baseline.prompt_tokens.toLocaleString(LOCALE) })
+      + (r.noise_pct != null ? ' ' + t('Two measures of the profile as it is differed by {a}: a value had to gain more than {b} to be kept.', { a: pct(r.noise_pct), b: pct(r.threshold_pct) }) : '') }));
+    if (live) return;
+    var keys = Object.keys(r.changes || {});
+    if (!keys.length) {
+      resBody.appendChild(h('div', { style: 'margin-top:12px', text: r.baseline && r.baseline.error ? t('The profile as it is could not be measured: nothing was tried.')
+        : r.status === 'cancelled' ? t('Cancelled before anything beat the profile as it is.')
+        : t('Nothing beat the profile as it is by more than {b}: for these measures it is already well set.', { b: pct(r.threshold_pct || 2) }) }));
+      return;
+    }
+    var lossy = r.trials.some(function (x) { return x.kept && x.exact === false; });
+    var c = r.confirm, bad = c && (c.before.error || c.after.error), sure = c && !bad && c.confirmed;
+    var shownGain = c && c.gain_pct != null ? c.gain_pct : (r.gain_pct || 0);
+    // The check: one large figure, then each speed before and after.
+    var check = h('div', { class: 'tcard' + (sure ? ' sure' : '') },
+      h('div', { class: 'row' }, h('strong', { text: c ? t('Check: both measured again') : t('Estimate from the tries') }),
+        !c ? null : bad ? h('span', { class: 'pill err', text: t('failed') }) : c.confirmed ? h('span', { class: 'pill ok', text: t('confirmed') }) : h('span', { class: 'pill warn', text: t('not confirmed') })),
+      h('div', { class: 'tbig ' + (sure ? 'ok' : c ? 'warn' : ''), text: gain(1 + shownGain / 100) }),
+      h('div', { class: 'dim', style: 'font-size:12.5px', text: c ? t('against the profile as it is, one measured right after the other') : t('against the profile as it is; this tuning was not checked at the end') }));
+    if (c && !bad) {
+      [[t('Writing'), c.before.decode_tok_s, c.after.decode_tok_s], [t('Rewriting'), c.before.code_tok_s, c.after.code_tok_s], [t('Reading'), c.before.prompt_tok_s, c.after.prompt_tok_s]].forEach(function (m) {
+        if (m[1] == null || m[2] == null) return;
+        var top = Math.max(m[1], m[2]), up = m[2] >= m[1];
+        add(check, h('div', { class: 'tmet' },
+          h('div', { class: 'kv' }, h('span', { class: 'dim', text: m[0] }), h('span', null, h('span', { class: 'dim', text: n1(m[1]) + ' → ' }), h('strong', { text: n1(m[2]) }), h('span', { class: up ? 'ok' : 'warn', text: '  ' + gain(m[2] / m[1]) }))),
+          h('div', { class: 'bar was' }, h('i', { style: 'width:' + (100 * m[1] / top) + '%' })), h('div', { class: 'bar ' + (up ? 'up' : 'down') }, h('i', { style: 'width:' + (100 * m[2] / top) + '%' }))));
+      });
+      if (c.before.ram_mib != null && c.after.ram_mib != null) add(check, h('div', { class: 'kv', style: 'margin-top:12px;font-size:12.5px' }, h('span', { class: 'dim', text: t('RAM in use') }), h('span', { class: 'dim', text: mib(c.before.ram_mib) + ' → ' + mib(c.after.ram_mib) })));
+    }
+    if (bad) add(check, h('div', { class: 'err', style: 'font-size:12.5px;margin-top:8px', text: bad }));
+    // The changes: what each setting was, what it becomes.
+    var titles = {}; r.trials.forEach(function (x) { if (x.title) titles[x.key] = x.title; });
+    var list = h('div', { class: 'tcard' }, h('strong', { text: keys.length === 1 ? t('{n} setting to change', { n: keys.length }) : t('{n} settings to change', { n: keys.length }) }));
+    keys.forEach(function (k) {
+      var was = r.before && Object.prototype.hasOwnProperty.call(r.before, k);
+      add(list, h('div', { class: 'tchg' },
+        h('div', null, h('div', { text: titles[k] || k }), h('div', { class: 'mono dim', style: 'font-size:12px', text: k })),
+        h('div', { class: 'row', style: 'gap:6px;flex-wrap:nowrap' }, was ? h('span', { class: 'pill', text: shownValue(r.before[k]) }) : null, was ? h('span', { class: 'dim', text: '→' }) : null, h('span', { class: 'pill ok', text: shownValue(r.changes[k]) }))));
+    });
+    add(resBody, [h('div', { class: 'tsum' }, check, list),
+      c && !bad && !c.confirmed ? h('div', { class: 'warn', style: 'font-size:12.5px;margin-bottom:8px', text: t('Measured side by side, the suggested settings do not beat the profile by more than the noise ({b}). The gains above were probably chance: applying them is not advised.', { b: pct(r.threshold_pct || 2) }) }) : null,
+      lossy ? h('div', { class: 'warn', style: 'font-size:12.5px;margin-bottom:8px', text: t('One of these values can change what the model answers: compare the quality in the Benchmark tab before keeping it.') }) : null,
+      h('div', { class: 'row' },
+        h('button', { class: c && !c.confirmed ? '' : 'primary', text: t('Apply to "{name}"', { name: r.profile }), onclick: function () { run(api('POST', '/tune/' + r.id + '/apply', { copy: false }), t('Profile updated')).then(function () { view(r.id); }, function () {}); } }),
+        h('button', { text: t('Save as a new profile'), onclick: function () { run(api('POST', '/tune/' + r.id + '/apply', { copy: true }), t('New profile created')).then(function () { view(r.id); }, function () {}); } }),
+        h('span', { class: 'dim', text: t('Your choice: nothing is applied by itself. It takes effect the next time the profile starts.') }))]);
+  }
+  function view(id) { api('GET', '/tune/' + id).then(function (whole) { shown = id; lastDrawn = ''; drawRun(whole); lastHist = ''; poll(); }, function (e) { toast(e.message, true); }); }
+  function drawHist(runs) {
+    var key = JSON.stringify(runs); if (key === lastHist) return; lastHist = key;
+    clear(histBody);
+    if (!runs.length) { histBody.appendChild(h('div', { class: 'dim', text: t('None yet.') })); return; }
+    var tb = h('table', null, h('tr', null, h('th', { text: t('Date') }), h('th', { text: t('Profile') }), h('th', { class: 'num', text: t('Starts') }), h('th', { class: 'num', text: t('Gain') }), h('th')));
+    runs.forEach(function (r) {
+      tb.appendChild(h('tr', null, h('td', { text: new Date(r.started * 1000).toLocaleString(LOCALE) + (r.status === 'cancelled' ? ' ' + t('(cancelled)') : '') }),
+        h('td', null, r.profile + (r.model ? ' · ' + r.model : ''), r.applied ? h('span', { class: 'pill ok', style: 'margin-left:8px;font-size:11.5px;padding:1px 8px', text: t('applied') }) : null),
+        h('td', { class: 'num', text: String(r.starts || r.trials + 1) }), h('td', { class: 'num', text: r.changes ? gain(1 + (r.gain_pct || 0) / 100) : '–' }),
+        h('td', { class: 'num' }, h('button', { class: 'small', text: t('View'), onclick: function () { view(r.id); } }), ' ',
+          confirmButton(t('Delete'), 'small danger', function () { run(api('DELETE', '/tune/' + r.id), t('Deleted')).then(poll, function () {}); }))));
+    });
+    histBody.appendChild(tb);
+  }
+  function poll() {
+    api('GET', '/tune').then(function (r) {
+      if (stopBtn) stopBtn.classList.toggle('hide', !r.busy);
+      if (r.current && (r.busy || wasBusy || shown === null)) { shown = r.current.id; drawRun(r.current); }
+      wasBusy = r.busy; drawEstimate();
+      drawHist(r.runs);
+    }, function () {});
+  }
+  api('GET', '/tune/tests').then(function (r) { customPill.classList.toggle('hide', !r.custom); }, function () {});
+  api('GET', '/profiles').then(function (p) { profiles = p; drawSetup(); every(2000, poll); }, function (e) { toast(e.message, true); });
 }
 
 // ---------- dashboard ----------
@@ -1600,6 +2002,41 @@ function viewSystem(m) {
   var jobs = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Jobs') })), jList = h('div'), jBox = h('div', { style: 'margin-top:12px' });
   var sec = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Security') })), sBody = h('div');
   sec.appendChild(sBody);
+  var mem = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Programs in memory') })), mBody = h('div', { class: 'dim', text: t('Reading…') }), showAll = false, lastProcs = null;
+  mem.appendChild(mBody);
+  // What holds the RAM beside Basalt. Read only: nothing is stopped from here.
+  function drawProcs(r) {
+    lastProcs = r; clear(mBody); mBody.className = '';
+    var kinds = { basalt: [t('Basalt'), 'ok'], app: [t('application'), ''], service: [t('service'), ''], system: [t('system'), ''] };
+    var others = r.ram.app + r.ram.service;
+    add(mBody, [h('div', { class: 'row' }, h('span', { text: t('Outside Basalt and the system, the programs listed here hold {size} of RAM.', { size: gb(others) }) }), h('span', { style: 'flex:1' }),
+        h('label', { class: 'row', style: 'gap:6px' }, h('input', { type: 'checkbox', checked: showAll, onchange: function () { showAll = this.checked; drawProcs(lastProcs); } }), h('span', { class: 'dim', text: t('Show the system\'s own too') })),
+        h('button', { class: 'small', text: t('Refresh'), onclick: loadProcs })),
+      h('div', { class: 'dim', style: 'margin:6px 0 8px;font-size:12.5px', text: t('Grouped by program, the heaviest first. The RAM is what each holds now; closing one frees about that much, less what it shares with others.') + (r.vram_known ? '' : ' ' + t('The driver gives no VRAM figure per program here.')) })]);
+    var tb = h('table', null, h('tr', null, h('th', { text: t('Program') }), h('th'), h('th', { class: 'num', text: t('Processes') }), h('th', { class: 'num', text: 'RAM' }), r.vram_known ? h('th', { class: 'num', text: 'VRAM' }) : null));
+    var list = r.groups.filter(function (g) { return showAll || g.kind !== 'system'; }), cut = 150;
+    list.slice(0, cut).forEach(function (g) {
+      tb.appendChild(h('tr', null, h('td', null, h('div', { text: g.name }), g.exe ? h('div', { class: 'mono dim', style: 'font-size:11.5px;word-break:break-all', text: g.exe }) : null),
+        h('td', null, h('span', { class: 'pill ' + kinds[g.kind][1], style: 'font-size:11.5px;padding:1px 8px', text: kinds[g.kind][0] })),
+        h('td', { class: 'num dim', text: String(g.count) }), h('td', { class: 'num', text: gb(g.ram_bytes) }),
+        r.vram_known ? h('td', { class: 'num', text: g.vram_mib == null ? '–' : gb(g.vram_mib * 1048576) }) : null));
+    });
+    mBody.appendChild(h('div', { class: 'scrollbox', tabindex: '0', role: 'region', 'aria-label': t('Programs in memory') }, tb));
+    if (list.length > cut) mBody.appendChild(h('div', { class: 'dim', style: 'margin-top:6px;font-size:12.5px', text: t('{n} lighter programs are not shown.', { n: list.length - cut }) }));
+  }
+  function loadProcs() { api('GET', '/processes').then(drawProcs, function (e) { toast(e.message, true); }); }
+  var boot = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Startup') })), bBody = h('div', { class: 'dim', text: t('Reading…') });
+  boot.appendChild(bBody);
+  // The profile started with this program: chosen here, kept in config.json.
+  function drawBoot(s, profiles) {
+    clear(bBody); bBody.className = '';
+    var opts = [{ value: '', label: t('None: Basalt stays stopped') }].concat(profiles.map(function (p) { return { value: p.id, label: p.name }; }));
+    var lost = s.autostart_profile && !s.autostart_id;
+    add(bBody, [h('div', { class: 'row' }, h('span', { class: 'dim', text: t('Profile started by itself with this program') }),
+        picker(opts, s.autostart_id || '', { onchange: function (v) { run(api('PUT', '/autostart', { profile_id: v || null }), v ? t('This profile will start with Basalt Control') : t('No profile will start with Basalt Control')).then(load, load); } })),
+      lost ? h('div', { class: 'warn', style: 'margin-top:8px;font-size:12.5px', text: t('config.json names "{name}", which is no profile any more: nothing is started. Choose one here.', { name: s.autostart_profile }) }) : null,
+      h('div', { class: 'dim', style: 'margin-top:8px;font-size:12.5px', text: t('It is started when Basalt Control starts, and again when the busy state ends. Choosing here starts or stops nothing now.') })]);
+  }
   function drawSecurity(s) {
     clear(sBody);
     var local = /^(127\.|localhost|\[::1\])/.test(s.listen || '');
@@ -1610,8 +2047,7 @@ function viewSystem(m) {
     [[t('Page reachable from'), local ? t('this machine only ({addr})', { addr: s.listen }) : t('the network ({addr}), over plain HTTP', { addr: s.listen }), local],
       [t('API key for the programs that use the model'), s.api_key_separate ? t('its own key: it does not open this page') : t('the same as the control token: a program that has it can drive this page'), s.api_key_separate],
       [t('Running code written by a model (benchmark)'), s.allow_code_tests ? t('allowed') : t('off'), !s.allow_code_tests],
-      [t('Free arguments for the converter'), s.allow_converter_args ? t('allowed') : t('off'), !s.allow_converter_args],
-      [t('Profile started by itself with this program'), s.autostart_profile ? s.autostart_profile : t('none'), true]].forEach(function (r) {
+      [t('Free arguments for the converter'), s.allow_converter_args ? t('allowed') : t('off'), !s.allow_converter_args]].forEach(function (r) {
       sBody.appendChild(h('div', { class: 'kv', style: 'margin-bottom:6px' }, h('span', { class: 'dim', text: r[0] }), h('span', { class: r[2] ? 'ok' : 'warn', style: 'text-align:right', text: r[1] })));
     });
     sBody.appendChild(h('div', { class: 'row', style: 'margin-top:8px' }, h('span', { class: 'dim', text: t('API key to give to OpenCode and other clients') }), show, keyBox));
@@ -1621,10 +2057,12 @@ function viewSystem(m) {
   add(checks, [cBody, h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { text: t('Run "{cmd}"', { cmd: 'uv sync' }), onclick: function () { act('uv-sync'); } }),
     h('button', { text: t('Run "{cmd}"', { cmd: 'basalt doctor' }), onclick: function () { act('doctor'); } }), h('button', { text: t('Refresh'), onclick: load }))]);
   info.appendChild(iBody); add(jobs, [jList, jBox]);
-  add(m, [h('div', { class: 'grid' }, checks, info), sec, jobs]);
+  add(m, [h('div', { class: 'grid' }, checks, info), boot, mem, sec, jobs]);
+  loadProcs();
   function load() {
     api('GET', '/system').then(function (s) {
       clear(cBody); cBody.className = ''; drawSecurity(s);
+      api('GET', '/profiles').then(function (p) { drawBoot(s, p); }, function () { drawBoot(s, []); });
       var tb = h('table');
       s.checks.forEach(function (c) { tb.appendChild(h('tr', null, h('td', { class: c.ok ? 'ok' : 'err', text: c.ok ? '✔' : '✘' }), h('td', { text: c.name }), h('td', { class: 'mono dim', text: c.detail }))); });
       cBody.appendChild(tb);

@@ -4,11 +4,20 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
 ### Added
 
 - Busy switch: marks the PC busy from the dashboard. Basalt is stopped, starts are refused, and Basalt's port answers HTTP 503 with the header `X-Basalt-Control: busy` until the state is ended. It survives a restart.
-- `autostart_profile` in `config.json`: the profile to start when the application starts, and again when the busy state ends.
+- `autostart_profile` in `config.json`: the profile to start when the application starts, and again when the busy state ends. It is chosen from the System tab ("Startup"), or by hand in the file.
+- Tuning tab: measures a model with the profile as it is, then with each candidate value of the engine settings you tick, keeps what is faster by more than the noise it measured first (2 % at least), checks the result against the profile at the end, and suggests it. The requests it measures with can be replaced by your own (gear button; kept in `tune_tests.json` in the data folder). Nothing changes in a profile until you apply it (to the profile, or to a copy). One tuning at a time, never beside a benchmark or while the PC is marked busy; the profile that was running is started again at the end.
+- System tab: the programs in memory, grouped by program with the RAM each holds (and the VRAM when the driver says), to see what sits beside Basalt. Read only.
 - An icon: in the browser tab, in the page header, in the READMEs (`docs/icon.svg`) and on the Windows executable (`assets/icon.ico`).
+
+### Changed
+
+- Benchmark: the summary is drawn as one card per profile (overall score, the three marks with their bars, then throughput and the other figures) instead of a table. The scores and the weights work as before.
+- Tested with Basalt-RTX40 v0.3.20 as well as v0.3.18.
 
 ## [0.1.1] - 2026-12-28
 
@@ -44,5 +53,6 @@ First public version.
 - Running code written by a model, and free arguments for the converter, are off unless `config.json` allows them.
 - Public benchmark sets are pinned by SHA-256.
 
+[0.2.0]: https://github.com/GurYN/basalt-control/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/GurYN/basalt-control/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/GurYN/basalt-control/releases/tag/v0.1.0

@@ -727,7 +727,7 @@ impl Bench {
     }
 }
 
-async fn health(app: &St) -> Option<Value> {
+pub(crate) async fn health(app: &St) -> Option<Value> {
     let r = app
         .http
         .get(app.basalt_url("/health"))
@@ -738,7 +738,7 @@ async fn health(app: &St) -> Option<Value> {
     r.json::<Value>().await.ok()
 }
 
-async fn stop_and_wait(app: &St) {
+pub(crate) async fn stop_and_wait(app: &St) {
     let _ = app.sup.stop(app).await;
     for _ in 0..60 {
         if app.sup.state().phase == Phase::Stopped && !Supervisor::answers(app).await {

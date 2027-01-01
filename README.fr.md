@@ -18,12 +18,13 @@ Basalt Control est un projet indépendant : il ne fait pas partie de Basalt et n
 - **Modèles** : liste les packs sur le disque, cherche sur Hugging Face les packs déjà convertis pour Basalt et dit comment chacun conviendrait à la machine, les télécharge, et convertit des fichiers GGUF ou des checkpoints avec le convertisseur de Basalt. Les fichiers de travail restants (sources, GGUF, téléchargements interrompus) sont listés et peuvent être supprimés.
 - **Console** : la console web de Basalt, affichée dans un onglet, sans seconde identification.
 - **Banc d'essai** : envoie les mêmes requêtes à plusieurs profils l'un après l'autre et compare vitesse et résultats, avec une fiche de synthèse : un score global tiré de trois notes (qualité du code, qualité des appels d'outils, rapidité) dont vous choisissez les poids. Il comprend un test de vitesse sur réponse longue, un champ pour une requête personnelle, et trois benchmarks publics : HumanEval+ et MBPP+ ([EvalPlus](https://github.com/evalplus/evalplus)) et les catégories à un tour de [BFCL v4](https://github.com/ShishirPatil/gorilla) pour les appels d'outils. Un profil qui contient plusieurs modèles demande lesquels tester : chacun fait une colonne, et Basalt passe de l'un au suivant sans redémarrer.
-- **Système** : vérifie les prérequis de Basalt, montre versions et dossiers, les réglages de sécurité en vigueur et la clé d'API à donner aux programmes qui utilisent le modèle.
+- **Réglage** : trouve les options du moteur qui rendent un modèle le plus rapide sur cette machine. Le modèle est démarré une fois tel que le profil le décrit, puis une fois par valeur candidate de chaque réglage coché (fils d'exécution et cœurs des experts, part du processeur dans le prompt, table n-gram sur SSD ou en RAM, fenêtre de brouillon…), et mesuré à chaque fois: vitesse d'écriture sur une longue réponse et sur du code rendu avec une petite modification, vitesse de lecture sur un long texte. Le profil est d'abord mesuré deux fois, et l'écart entre les deux fixe ce qu'une valeur doit gagner pour être gardée (2 % au moins). À la fin, le profil tel qu'il est et les réglages suggérés sont mesurés de nouveau l'un après l'autre, et le résultat dit si le gain a tenu. Les requêtes utilisées pour les mesures (la question, le code à rendre, le texte à lire) et le gain minimal peuvent être remplacés par les vôtres, depuis le bouton à roue crantée de l'onglet. Les réglages qui peuvent changer les réponses (format du KV, routage avec perte) sont listés à part et laissés de côté sauf s'ils sont cochés. Le résultat est une suggestion: le profil ne change que lorsque vous l'appliquez, au profil ou à une copie.
+- **Système** : liste les programmes en mémoire avec la RAM qu'ils occupent, vérifie les prérequis de Basalt, montre versions et dossiers, les réglages de sécurité en vigueur et la clé d'API à donner aux programmes qui utilisent le modèle.
 - **Langues** : anglais et français, au choix depuis l'en-tête de la page.
 
 ## Prérequis
 
-- Un PC avec une carte NVIDIA RTX 40 et une version de Basalt-RTX40 extraite. Basalt Control a été écrit et testé avec Basalt-RTX40 v0.3.18 ; il n'a pas été essayé avec le Basalt d'origine.
+- Un PC avec une carte NVIDIA RTX 40 et une version de Basalt-RTX40 extraite. Basalt Control a été écrit et testé avec Basalt-RTX40 v0.3.18 et v0.3.20 ; il n'a pas été essayé avec le Basalt d'origine.
 - **Windows** est le système où Basalt Control est utilisé et testé. **Linux** est une première étape : il s'y compile, y passe ses tests et s'y lance, et le démarrage et l'arrêt d'un moteur ont été vérifiés avec un programme de remplacement, mais il n'a pas encore tourné avec un vrai Basalt et une carte graphique (voir « Linux » plus bas).
 - [uv](https://docs.astral.sh/uv/), dont le convertisseur de Basalt a déjà besoin. Le banc d'essai s'en sert pour lancer ses vérifications.
 - Un [Rust](https://rustup.rs/) stable récent pour compiler (développé avec la version 1.99 ; les versions plus anciennes n'ont pas été essayées).
@@ -51,7 +52,7 @@ Le premier lancement écrit `config.json` dans le dossier de données (`%LOCALAP
 | `basalt_port` | Port d'écoute de Basalt | `8080` |
 | `console_port` | Port de la console Basalt relayée (0 : désactivée) | `8788` |
 | `hf_token` | Jeton Hugging Face, pour les dépôts à accès restreint | aucun |
-| `autostart_profile` | Profil lancé au démarrage de l'application, par identifiant ou par nom. Sans cette clé, rien ne démarre tout seul | aucun |
+| `autostart_profile` | Profil lancé au démarrage de l'application, par identifiant ou par nom. Sans cette clé, rien ne démarre tout seul. Se choisit aussi dans l'onglet Système | aucun |
 | `language` | `en` ou `fr` | `en` |
 
 Ouvrez ensuite `http://127.0.0.1:8787` (ou `http://<adresse-du-pc>:8787` une fois `listen` ouvert au réseau) et collez le jeton. Pour qu'il tourne en permanence, lancez-le à l'ouverture de session, par exemple avec une tâche planifiée.

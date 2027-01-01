@@ -18,12 +18,13 @@ Basalt Control is an independent project: it is not part of Basalt and is not ma
 - **Models**: lists the packs on disk, searches Hugging Face for packs already converted for Basalt and says how each would fit the machine, downloads them, and converts GGUF files or checkpoints with Basalt's own converter. Leftover working files (sources, GGUFs, interrupted downloads) are listed and can be deleted.
 - **Console**: Basalt's own web console, shown in a tab, without a second sign-in.
 - **Benchmark**: runs the same requests on several profiles one after the other and compares speed and results, with a summary card: an overall score from three marks (code quality, tool-call quality, speed) whose weights you choose. Includes a long-answer speed test, a field for a request of your own, and three public benchmarks: HumanEval+ and MBPP+ ([EvalPlus](https://github.com/evalplus/evalplus)) and the single-turn categories of [BFCL v4](https://github.com/ShishirPatil/gorilla) for tool calls. A profile that holds several models asks which ones to test: each becomes a column, and Basalt switches from one to the next without restarting.
-- **System**: checks Basalt's prerequisites, shows versions and folders, the security settings in force and the API key to give to the programs that use the model.
+- **Tuning**: finds the engine settings that make a model fastest on this machine. The model is started once as the profile has it, then once for each candidate value of each setting you tick (CPU threads and cores of the experts, CPU share of the prompt, n-gram table on SSD or in RAM, draft window…), and measured each time: writing speed on a long answer and on code given back with a small change, reading speed on a long text. The profile is measured twice first, and the gap between the two sets what a value must gain to be kept (2 % at least). At the end, the profile as it is and the suggested settings are measured again one after the other, and the result says whether the gain held. The requests used for the measures (the question, the code to give back, the text to read) and the least gain can be replaced by your own, from the gear button of the tab. Settings that can change the answers (KV format, lossy routing) are listed apart and left out unless ticked. The result is a suggestion: the profile changes only when you apply it, to the profile or to a copy.
+- **System**: lists the programs in memory with the RAM they hold, checks Basalt's prerequisites, shows versions and folders, the security settings in force and the API key to give to the programs that use the model.
 - **Languages**: English and French, switched from the page header.
 
 ## Requirements
 
-- A PC with an NVIDIA RTX 40 card and an extracted Basalt-RTX40 release. Basalt Control was written and tested against Basalt-RTX40 v0.3.18; it has not been tried with the original Basalt.
+- A PC with an NVIDIA RTX 40 card and an extracted Basalt-RTX40 release. Basalt Control was written and tested against Basalt-RTX40 v0.3.18 and v0.3.20; it has not been tried with the original Basalt.
 - **Windows** is where Basalt Control is used and tested. **Linux** is a first step: it builds, passes its tests and runs there, and starting and stopping an engine was checked with a stand-in program, but it has not been run with a real Basalt and GPU yet (see "Linux" below).
 - [uv](https://docs.astral.sh/uv/), which Basalt's converter already needs. The benchmark uses it to run its checks.
 - A recent stable [Rust](https://rustup.rs/) to build (developed with 1.99; older versions have not been tried).
@@ -51,7 +52,7 @@ The first run writes `config.json` in the data folder (`%LOCALAPPDATA%\basalt-co
 | `basalt_port` | Port Basalt listens on | `8080` |
 | `console_port` | Port of the relayed Basalt console (0: off) | `8788` |
 | `hf_token` | Hugging Face token, for gated repositories | none |
-| `autostart_profile` | Profile started when the application starts, by id or by name. Without it nothing starts by itself | none |
+| `autostart_profile` | Profile started when the application starts, by id or by name. Without it nothing starts by itself. Also chosen from the System tab | none |
 | `language` | `en` or `fr` | `en` |
 
 Then open `http://127.0.0.1:8787` (or `http://<pc-address>:8787` once `listen` is opened to the network) and paste the token. To keep it running, start it at logon, for example with a scheduled task.
