@@ -606,6 +606,9 @@ pub struct Column {
     pub model: String,
     pub load_seconds: Option<f64>,
     pub error: Option<String>,
+    /// The settings the model had in the profile when it was measured: the profile may change afterwards.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings: Option<serde_json::Map<String, Value>>,
     /// One cell per task, in the order of the run's tasks; shorter while the run goes on.
     pub cells: Vec<Cell>,
 }
@@ -1069,6 +1072,11 @@ async fn run(app: &St, chosen: Vec<Target>, all: Vec<Profile>, tasks: Vec<Job>, 
                 model: String::new(),
                 load_seconds: None,
                 error: None,
+                settings: p
+                    .models
+                    .iter()
+                    .find(|m| target.model.as_ref().is_none_or(|w| &name_of(m) == w))
+                    .map(|m| m.settings.clone()),
                 cells: Vec::new(),
             });
         });

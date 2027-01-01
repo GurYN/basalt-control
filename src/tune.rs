@@ -11,7 +11,7 @@ use crate::flags::FlagTable;
 use crate::supervisor::{Phase, Profile};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -19,22 +19,140 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 /// One setting the tuning may vary.
 #[derive(Serialize, Clone)]
 pub struct Dim {
-    pub key: &'static str,
+    pub key: String,
     pub title: String,
     pub note: String,
     /// False when a value of it can change what the model answers.
     pub exact: bool,
     /// The values tried; null stands for the setting left out (the engine's own default).
     pub values: Vec<Value>,
+    /// Added by the user: Basalt Control knows neither what it does nor whether it changes the answers.
+    pub custom: bool,
+}
+
+/// A setting the user added to those a tuning can try, with the values to try.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct Extra {
+    pub key: String,
+    pub values: Vec<Value>,
+}
+
+impl Extra {
+    fn file(data_dir: &Path) -> PathBuf {
+        data_dir.join("tune_dims.json")
+    }
+
+    pub fn load(data_dir: &Path) -> Vec<Extra> {
+        std::fs::read_to_string(Self::file(data_dir))
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save(data_dir: &Path, list: &[Extra]) -> std::io::Result<()> {
+        if list.is_empty() {
+            let _ = std::fs::remove_file(Self::file(data_dir));
+            return Ok(());
+        }
+        std::fs::write(
+            Self::file(data_dir),
+            serde_json::to_string_pretty(list).unwrap_or_default(),
+        )
+    }
+
+    /// The list as it may be kept: names of settings, a few plain values each, no setting twice.
+    pub fn checked(list: Vec<Extra>) -> Result<Vec<Extra>, String> {
+        let mut out: Vec<Extra> = Vec::new();
+        if list.len() > 40 {
+            return Err(tr!(
+                "too many settings (40 at most)",
+                "trop de réglages (40 au plus)"
+            ));
+        }
+        for mut e in list {
+            e.key = e.key.trim().trim_start_matches("--").to_string();
+            let named = !e.key.is_empty()
+                && e.key.len() <= 64
+                && e.key
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+            if !named {
+                return Err(tr!(
+                    "\"{}\" is not the name of a setting",
+                    "« {} » n'est pas un nom de réglage",
+                    e.key
+                ));
+            }
+            if matches!(e.key.as_str(), "model" | "alias") {
+                return Err(tr!(
+                    "\"{}\" cannot be tuned",
+                    "« {} » ne se règle pas",
+                    e.key
+                ));
+            }
+            if out.iter().any(|o| o.key == e.key) {
+                return Err(tr!(
+                    "\"{}\" is there twice",
+                    "« {} » est là deux fois",
+                    e.key
+                ));
+            }
+            let plain = |v: &Value| match v {
+                Value::Null | Value::Bool(_) | Value::Number(_) => true,
+                Value::String(s) => !s.is_empty() && s.len() <= 200,
+                _ => false,
+            };
+            let mut values: Vec<Value> = Vec::new();
+            for v in e.values {
+                if !plain(&v) {
+                    return Err(tr!(
+                        "\"{}\": a value must be a number, on/off, a short text or the default",
+                        "« {} »: une valeur est un nombre, oui/non, un texte court ou le défaut",
+                        e.key
+                    ));
+                }
+                if !values.contains(&v) {
+                    values.push(v);
+                }
+            }
+            if values.is_empty() || values.len() > 8 {
+                return Err(tr!(
+                    "\"{}\": one to eight values to try",
+                    "« {} »: une à huit valeurs à essayer",
+                    e.key
+                ));
+            }
+            out.push(Extra { key: e.key, values });
+        }
+        Ok(out)
+    }
+}
+
+/// The settings the user added, for a pack run by this engine: those the flag table does not refuse for it, and
+/// that are not among the built-in ones.
+pub fn extras(table: &FlagTable, engine: &str, list: &[Extra], built_in: &[Dim]) -> Vec<Dim> {
+    list.iter()
+        .filter(|e| table.accepts(&e.key, engine) != Some(false))
+        .filter(|e| built_in.iter().all(|d| d.key != e.key))
+        .map(|e| Dim {
+            key: e.key.clone(),
+            title: e.key.clone(),
+            note: String::new(),
+            exact: true,
+            values: e.values.clone(),
+            custom: true,
+        })
+        .collect()
 }
 
 fn dim(key: &'static str, exact: bool, values: Vec<Value>, title: String, note: String) -> Dim {
     Dim {
-        key,
+        key: key.to_string(),
         title,
         note,
         exact,
         values,
+        custom: false,
     }
 }
 
@@ -123,6 +241,16 @@ pub fn dims(table: &FlagTable, engine: &str, cpus: usize) -> Vec<Dim> {
             ),
         ),
         dim(
+            "drafter",
+            true,
+            vec![Value::Null, json!("dmtp"), json!("dflash2"), json!("mtp")],
+            tr!("Drafter", "Brouillon utilisé"),
+            tr!(
+                "Which drafter proposes the tokens, when the pack holds several: DFlash 2 (blocks), MTP, or both together (dmtp). A pack without the one asked refuses to start; the trial then shows as failed.",
+                "Quel brouillon propose les tokens, quand le pack en contient plusieurs: DFlash 2 (par blocs), MTP, ou les deux ensemble (dmtp). Un pack sans celui demandé refuse de démarrer; l'essai apparaît alors en échec."
+            ),
+        ),
+        dim(
             "spec",
             true,
             vec![Value::Null, json!(4), json!(8), json!(12), json!(16)],
@@ -156,6 +284,44 @@ pub fn dims(table: &FlagTable, engine: &str, cpus: usize) -> Vec<Dim> {
             tr!(
                 "How far back the drafter looks: 32,768 cells by default, fewer, or everything (0).",
                 "Jusqu'où le brouillon regarde en arrière: 32 768 cellules par défaut, moins, ou tout (0)."
+            ),
+        ),
+        dim(
+            "mtp-max-t",
+            true,
+            vec![Value::Null, json!(4), json!(6)],
+            tr!(
+                "Longest window of the MTP drafter",
+                "Fenêtre maximale du brouillon MTP"
+            ),
+            tr!(
+                "Caps the windows the MTP drafter fills itself; longer ones then come only from earlier text.",
+                "Plafonne les fenêtres que le brouillon MTP remplit lui-même; les plus longues ne viennent alors que du texte précédent."
+            ),
+        ),
+        dim(
+            "draft-experts",
+            true,
+            vec![Value::Null, json!(64), json!(96), json!(128)],
+            tr!("Experts of the drafter", "Experts du brouillon"),
+            tr!(
+                "How many experts the drafter keeps per stage: more make better drafts and take more VRAM.",
+                "Combien d'experts le brouillon garde par étage: plus il y en a, meilleurs sont les brouillons, et plus ils prennent de VRAM."
+            ),
+        ),
+        dim(
+            "prefill",
+            true,
+            vec![
+                Value::Null,
+                json!("auto:8192"),
+                json!("auto:32768"),
+                json!("auto:65536"),
+            ],
+            tr!("Size of the prompt chunks", "Taille des blocs du prompt"),
+            tr!(
+                "A long prompt is read in chunks: the largest size a chunk may have. It changes the reading speed only.",
+                "Un long prompt est lu par blocs: la taille maximale d'un bloc. Seule la vitesse de lecture change."
             ),
         ),
         dim(
@@ -199,7 +365,7 @@ pub fn dims(table: &FlagTable, engine: &str, cpus: usize) -> Vec<Dim> {
         ),
     ];
     all.into_iter()
-        .filter(|d| d.values.len() > 1 && table.accepts(d.key, engine) == Some(true))
+        .filter(|d| d.values.len() > 1 && table.accepts(&d.key, engine) == Some(true))
         .collect()
 }
 
@@ -230,6 +396,10 @@ pub struct Trial {
     /// Against what was kept when it was tried: 1 is the same speed.
     #[serde(default)]
     pub over_best: Option<f64>,
+    /// Measured a second time right after what was kept, when the first measure beat it: this value against that
+    /// one, 1 the same speed. A value is kept only when both measures clear the threshold.
+    #[serde(default)]
+    pub again: Option<f64>,
     pub kept: bool,
     pub error: Option<String>,
 }
@@ -257,8 +427,14 @@ pub struct Run {
     /// Whether the requests were not the built-in ones: such a tuning does not compare with the others.
     #[serde(default)]
     pub custom_tests: bool,
-    /// Starts planned, the first one included.
+    /// Starts planned, the first one included; two more each time a value is measured again before it is kept.
     pub total: usize,
+    /// Starts done so far.
+    #[serde(default)]
+    pub starts: usize,
+    /// The settings the model had in the profile when the tuning started: the profile may change afterwards.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings: Option<Map<String, Value>>,
     pub baseline: Option<Trial>,
     /// The profile as it is and the suggested settings, measured again one after the other at the end.
     #[serde(default)]
@@ -487,10 +663,10 @@ pub fn score(s: Speeds, base: Speeds, decode_weight: f64) -> Option<f64> {
     Some((w * writing + (1.0 - w) * (s.prompt / base.prompt).ln()).exp())
 }
 
-/// The threshold a value must beat, from how far apart two measures of the same settings were: at least 2 %, one and
-/// a half times the noise up to 15 %, and never under the least gain asked.
+/// The threshold a value must beat, from how far apart the measures of the same settings were: that spread, up to
+/// 15 %, and never under the least gain asked. A value that beats it is measured again before it is kept.
 pub fn threshold(noise_pct: f64, least: f64) -> f64 {
-    (noise_pct * 1.5).min(15.0).max(least)
+    noise_pct.min(15.0).max(least)
 }
 
 /// A module of small functions, the same for a seed: the text a rewriting request is asked to give back.
@@ -571,11 +747,11 @@ impl Tune {
         self.cancel.store(false, Ordering::SeqCst);
         let id = now().to_string();
         let entry = &plan.profile.models[plan.index];
-        let total = 4 + plan
+        let total = 5 + plan
             .dims
             .iter()
             .map(|d| {
-                let cur = current(&plan.profile, &entry.settings, d.key);
+                let cur = current(&plan.profile, &entry.settings, &d.key);
                 d.values.iter().filter(|v| **v != cur).count()
             })
             .sum::<usize>();
@@ -595,6 +771,8 @@ impl Tune {
             noise_pct: None,
             custom_tests: plan.tests != Tests::default(),
             total,
+            starts: 0,
+            settings: Some(entry.settings.clone()),
             baseline: None,
             confirm: None,
             trials: Vec::new(),
@@ -805,7 +983,9 @@ async fn run(app: &St, plan: Plan, all: Vec<Profile>) {
             "Mesure du profil tel qu'il est…"
         )
     });
+    let bump = || tn.edit(|r| r.starts += 1);
     let base = trial(app, &plan, &best, "", &Value::Null, salt).await;
+    bump();
     let measured = Speeds::of(&base);
     tn.edit(|r| {
         r.baseline = Some(Trial {
@@ -815,22 +995,54 @@ async fn run(app: &St, plan: Plan, all: Vec<Profile>) {
             ..base.clone()
         })
     });
-    if let Some(s0) = measured {
-        // The same settings a second time: how far apart the two are is what a gain must clear.
+    if let Some(first) = measured {
+        // The same settings twice more, each on a start of its own: how far apart the three are is what a gain
+        // must clear, and their median is what the values are compared with.
         let mut limit = plan.tests.min_gain_pct;
-        if !tn.cancelled() {
+        let mut s0 = first;
+        let mut same = vec![base.clone()];
+        for n in 2..=3 {
+            if tn.cancelled() {
+                break;
+            }
             tn.edit(|r| {
                 r.step = tr!(
-                    "Measuring the profile a second time, to know the noise…",
-                    "Seconde mesure du profil, pour connaître le bruit…"
+                    "Measuring the profile again, to know the noise ({}/3)…",
+                    "Nouvelle mesure du profil, pour connaître le bruit ({}/3)…",
+                    n
                 )
             });
             salt += 1;
             let again = trial(app, &plan, &best, "", &Value::Null, salt).await;
-            if let Some(s) = Speeds::of(&again).and_then(|s| score(s, s0, plan.decode_weight)) {
-                let noise = (s.max(1.0 / s) - 1.0) * 100.0;
+            bump();
+            if Speeds::of(&again).is_some() {
+                same.push(again);
+            }
+        }
+        if same.len() > 1 && !tn.cancelled() {
+            let mid = |f: fn(&Trial) -> Option<f64>| median(same.iter().filter_map(f).collect());
+            let reference = Trial {
+                decode_tok_s: mid(|t| t.decode_tok_s),
+                code_tok_s: mid(|t| t.code_tok_s),
+                prompt_tok_s: mid(|t| t.prompt_tok_s),
+                score: Some(1.0),
+                kept: true,
+                exact: true,
+                ..base.clone()
+            };
+            s0 = Speeds::of(&reference).unwrap_or(first);
+            let scores: Vec<f64> = same
+                .iter()
+                .filter_map(|t| Speeds::of(t).and_then(|s| score(s, s0, plan.decode_weight)))
+                .collect();
+            let (low, high) = scores
+                .iter()
+                .fold((f64::MAX, f64::MIN), |(l, h), s| (l.min(*s), h.max(*s)));
+            if scores.len() > 1 && low > 0.0 {
+                let noise = (high / low - 1.0) * 100.0;
                 limit = threshold(noise, plan.tests.min_gain_pct);
                 tn.edit(|r| {
+                    r.baseline = Some(reference.clone());
                     r.noise_pct = Some(noise);
                     r.threshold_pct = limit;
                 });
@@ -838,12 +1050,12 @@ async fn run(app: &St, plan: Plan, all: Vec<Profile>) {
         }
         let mut best_score = 1.0;
         'dims: for d in &plan.dims {
-            let cur = current(&plan.profile, &best, d.key);
+            let cur = current(&plan.profile, &best, &d.key);
             // The best value of this setting, when one beats what is kept so far.
             let mut winner: Option<(usize, f64, Value)> = None;
             for v in d.values.iter().filter(|v| **v != cur) {
                 // Leaving out a setting the profile gives engine-wide would not bring the default back.
-                if v.is_null() && plan.profile.engine.contains_key(d.key) {
+                if v.is_null() && plan.profile.engine.contains_key(&d.key) {
                     continue;
                 }
                 if tn.cancelled() {
@@ -861,11 +1073,12 @@ async fn run(app: &St, plan: Plan, all: Vec<Profile>) {
                         "{}: {} ({}/{})",
                         d.title,
                         shown,
-                        r.trials.len() + 3,
+                        r.starts + 1,
                         r.total
                     )
                 });
-                let mut t = trial(app, &plan, &with_value(&best, d.key, v), d.key, v, salt).await;
+                let mut t = trial(app, &plan, &with_value(&best, &d.key, v), &d.key, v, salt).await;
+                bump();
                 // Cut short by a cancel: not a result.
                 if tn.cancelled() {
                     break 'dims;
@@ -887,8 +1100,55 @@ async fn run(app: &St, plan: Plan, all: Vec<Profile>) {
                 }
             }
             if let Some((at, s, v)) = winner {
+                // One measure that beats what is kept can be luck: both are measured again, one right after the
+                // other, and the value is kept only when the gain holds.
+                let cand = with_value(&best, &d.key, &v);
+                let shown = if v.is_null() {
+                    tr!("default", "défaut")
+                } else {
+                    v.to_string()
+                };
+                tn.edit(|r| {
+                    r.total += 2;
+                    r.step = tr!(
+                        "{}: checking {} — what is kept, once more…",
+                        "{}: vérification de {} — ce qui est gardé, encore une fois…",
+                        d.title,
+                        shown
+                    )
+                });
+                salt += 1;
+                let kept_again = trial(app, &plan, &best, "", &Value::Null, salt).await;
+                bump();
+                if tn.cancelled() {
+                    break 'dims;
+                }
+                tn.edit(|r| {
+                    r.step = tr!(
+                        "{}: checking {} — the value, once more…",
+                        "{}: vérification de {} — la valeur, encore une fois…",
+                        d.title,
+                        shown
+                    )
+                });
+                salt += 1;
+                let value_again = trial(app, &plan, &cand, &d.key, &v, salt).await;
+                bump();
+                if tn.cancelled() {
+                    break 'dims;
+                }
+                let pair = Speeds::of(&value_again)
+                    .zip(Speeds::of(&kept_again))
+                    .and_then(|(a, b)| score(a, b, plan.decode_weight));
+                tn.edit(|r| r.trials[at].again = pair);
+                if !pair.is_some_and(|p| p > 1.0 + limit / 100.0) {
+                    continue;
+                }
+                let s = Speeds::of(&value_again)
+                    .and_then(|a| score(a, s0, plan.decode_weight))
+                    .unwrap_or(s);
                 let was = cur.clone();
-                best = with_value(&best, d.key, &v);
+                best = cand;
                 best_score = s;
                 tn.edit(|r| {
                     r.trials[at].kept = true;
@@ -912,6 +1172,7 @@ async fn run(app: &St, plan: Plan, all: Vec<Profile>) {
             });
             salt += 1;
             let before = trial(app, &plan, &original, "", &Value::Null, salt).await;
+            bump();
             if !tn.cancelled() {
                 tn.edit(|r| {
                     r.step = tr!(
@@ -921,6 +1182,7 @@ async fn run(app: &St, plan: Plan, all: Vec<Profile>) {
                 });
                 salt += 1;
                 let after = trial(app, &plan, &best, "", &Value::Null, salt).await;
+                bump();
                 if !tn.cancelled() {
                     let gain = Speeds::of(&after)
                         .zip(Speeds::of(&before))
@@ -962,9 +1224,12 @@ mod tests {
         let t = FlagTable::parse(
             "ple-io.flag = {models = [\"qwen4exp\"]}\nspec.flag = {models = [\"qwen4exp\", \"gemma4\"]}\nkv.flag = {models = [\"qwen4exp\", \"gemma4\", \"mistral5\"]}\npool-workers.flag = {value = \"N\"}\n",
         );
-        let q: Vec<&str> = dims(&t, "qwen4exp", 32).iter().map(|d| d.key).collect();
+        let q: Vec<String> = dims(&t, "qwen4exp", 32)
+            .into_iter()
+            .map(|d| d.key)
+            .collect();
         assert_eq!(q, ["pool-workers", "ple-io", "spec", "kv"]);
-        let g: Vec<&str> = dims(&t, "gemma4", 32).iter().map(|d| d.key).collect();
+        let g: Vec<String> = dims(&t, "gemma4", 32).into_iter().map(|d| d.key).collect();
         assert_eq!(g, ["pool-workers", "spec", "kv"]);
         let d = dims(&t, "qwen4exp", 32);
         assert_eq!(d[0].values, [Value::Null, json!(8), json!(16), json!(24)]);
@@ -975,6 +1240,47 @@ mod tests {
                 .iter()
                 .all(|x| x.key != "pool-workers")
         );
+    }
+
+    #[test]
+    fn settings_added_by_hand() {
+        let ok = Extra::checked(vec![Extra {
+            key: " --kv-resident ".into(),
+            values: vec![Value::Null, json!(32768), json!(32768), json!("auto")],
+        }])
+        .unwrap();
+        assert_eq!(ok[0].key, "kv-resident");
+        assert_eq!(ok[0].values, [Value::Null, json!(32768), json!("auto")]);
+        let bad = |key: &str, values: Vec<Value>| {
+            Extra::checked(vec![Extra {
+                key: key.into(),
+                values,
+            }])
+            .is_err()
+        };
+        assert!(bad("model", vec![json!("x")]));
+        assert!(bad("Not A Flag", vec![json!(1)]));
+        assert!(bad("spec", vec![]));
+        assert!(bad("spec", vec![json!([1, 2])]));
+        // Only for the engines that take it, and never twice with a built-in one.
+        let t = FlagTable::parse(
+            "kv-resident.flag = {models = [\"qwen4exp\"]}\nspec.flag = {models = [\"qwen4exp\", \"gemma4\"]}\n",
+        );
+        let list = vec![
+            Extra {
+                key: "kv-resident".into(),
+                values: vec![json!(32768)],
+            },
+            Extra {
+                key: "spec".into(),
+                values: vec![json!(20)],
+            },
+        ];
+        let built = dims(&t, "qwen4exp", 32);
+        let q = extras(&t, "qwen4exp", &list, &built);
+        assert_eq!(q.len(), 1);
+        assert!(q[0].custom && q[0].key == "kv-resident");
+        assert!(extras(&t, "gemma4", &list, &dims(&t, "gemma4", 32)).is_empty());
     }
 
     #[test]
@@ -996,7 +1302,7 @@ mod tests {
         assert!((s - 1.1).abs() < 1e-9, "{s}");
         assert_eq!(score(sp(0.0, None, 1.0), sp(1.0, None, 1.0), 0.5), None);
         assert_eq!(threshold(0.4, 2.0), 2.0);
-        assert_eq!(threshold(4.0, 2.0), 6.0);
+        assert_eq!(threshold(4.0, 2.0), 4.0);
         assert_eq!(threshold(40.0, 2.0), 15.0);
         assert_eq!(threshold(40.0, 18.0), 18.0);
         let t = Tests {

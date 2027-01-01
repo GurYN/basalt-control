@@ -1,6 +1,6 @@
 [package]
 name = "basalt-control"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 description = "A web control panel for the Basalt inference server: profiles, models, benchmark"
 readme = "README.md"

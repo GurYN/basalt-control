@@ -1,5 +1,6 @@
 //! The programs in memory, grouped by executable: what holds the RAM (and the VRAM, when the driver says) beside Basalt.
-//! Read only: nothing here stops anything.
+//! Only the programs of kind "app" can be closed from here, by their executable: never the system's, never a service,
+//! never Basalt (which has its own Stop).
 
 use serde::Serialize;
 use std::collections::HashMap;
@@ -46,9 +47,8 @@ fn of_system(exe: &str) -> bool {
     }
 }
 
-/// The processes grouped by executable, the heaviest first. own is the pid of this program: it and its descendants
-/// are Basalt's.
-pub fn group(procs: &[Proc], own: u32, vram: &HashMap<u32, u64>) -> Vec<Group> {
+/// The kind of each process, in the order given. own is the pid of this program: it and its descendants are Basalt's.
+fn kinds(procs: &[Proc], own: u32) -> Vec<&'static str> {
     let parents: HashMap<u32, Option<u32>> = procs.iter().map(|p| (p.pid, p.parent)).collect();
     let ours = |pid: u32| {
         let (mut at, mut hops) = (Some(pid), 0);
@@ -64,18 +64,27 @@ pub fn group(procs: &[Proc], own: u32, vram: &HashMap<u32, u64>) -> Vec<Group> {
         }
         false
     };
+    procs
+        .iter()
+        .map(|p| {
+            if ours(p.pid) {
+                "basalt"
+            } else if p.exe.as_deref().is_none_or(of_system) {
+                // No path to read: a protected process of the system.
+                "system"
+            } else if cfg!(windows) && p.session == Some(0) {
+                "service"
+            } else {
+                "app"
+            }
+        })
+        .collect()
+}
+
+/// The processes grouped by executable, the heaviest first.
+pub fn group(procs: &[Proc], own: u32, vram: &HashMap<u32, u64>) -> Vec<Group> {
     let mut groups: HashMap<String, Group> = HashMap::new();
-    for p in procs {
-        let kind = if ours(p.pid) {
-            "basalt"
-        } else if p.exe.as_deref().is_none_or(of_system) {
-            // No path to read: a protected process of the system.
-            "system"
-        } else if cfg!(windows) && p.session == Some(0) {
-            "service"
-        } else {
-            "app"
-        };
+    for (p, kind) in procs.iter().zip(kinds(procs, own)) {
         let key = format!(
             "{kind}|{}",
             p.exe.as_deref().unwrap_or(&p.name).to_lowercase()
@@ -114,11 +123,74 @@ pub fn parse_vram(csv: &str) -> HashMap<u32, u64> {
         .collect()
 }
 
+/// The processes a request to close this executable covers: those of kind "app" run from exactly that file. Empty for
+/// anything of the system, of a service or of Basalt, whatever the request says.
+pub fn closable(procs: &[Proc], own: u32, exe: &str) -> Vec<u32> {
+    let want = exe.to_lowercase();
+    procs
+        .iter()
+        .zip(kinds(procs, own))
+        .filter(|(p, kind)| {
+            *kind == "app" && p.exe.as_deref().is_some_and(|e| e.to_lowercase() == want)
+        })
+        .map(|(p, _)| p.pid)
+        .collect()
+}
+
+/// What closing a program did.
+#[derive(Serialize, Debug, Default)]
+pub struct Closed {
+    /// Processes found for the executable.
+    pub found: usize,
+    /// Still there a moment after being stopped (no right to stop them, as for a program run as administrator).
+    pub left: usize,
+    pub ram_bytes: u64,
+}
+
+/// Stops every process of an application, by force: the system gives no way to ask a window of another session to
+/// close, so what the program had not saved is lost. The list is read again here: nothing is stopped on a pid given
+/// from outside.
+pub fn close(exe: &str, own: u32) -> Closed {
+    let Some(s) = snapshot() else {
+        return Closed::default();
+    };
+    let procs = list(&s);
+    let pids = closable(&procs, own, exe);
+    let ram_bytes = procs
+        .iter()
+        .filter(|p| pids.contains(&p.pid))
+        .map(|p| p.ram_bytes)
+        .sum();
+    for pid in &pids {
+        if let Some(p) = s.process(Pid::from_u32(*pid)) {
+            p.kill();
+        }
+    }
+    std::thread::sleep(std::time::Duration::from_millis(700));
+    let left = match snapshot() {
+        Some(after) => {
+            let now = list(&after);
+            closable(&now, own, exe)
+                .iter()
+                .filter(|p| pids.contains(p))
+                .count()
+        }
+        None => 0,
+    };
+    Closed {
+        found: pids.len(),
+        left,
+        ram_bytes,
+    }
+}
+
 /// Reads every process of the machine.
 pub fn read() -> Vec<Proc> {
-    let Ok(mut s) = System::new() else {
-        return Vec::new();
-    };
+    snapshot().map(|s| list(&s)).unwrap_or_default()
+}
+
+fn snapshot() -> Option<System> {
+    let mut s = System::new().ok()?;
     s.refresh_processes_specifics(
         ProcessesToUpdate::All,
         true,
@@ -126,6 +198,10 @@ pub fn read() -> Vec<Proc> {
             .with_memory()
             .with_exe(UpdateKind::OnlyIfNotSet),
     );
+    Some(s)
+}
+
+fn list(s: &System) -> Vec<Proc> {
     s.processes()
         .values()
         // Under Linux a thread is listed like a process: its memory is its process's.
@@ -224,6 +300,11 @@ mod tests {
         assert_eq!(g[1].vram_mib, Some(300));
         assert_eq!(g[2].vram_mib, None);
         assert!(!read().is_empty());
+        // Only an application is closed, and only by the exact file it runs from.
+        assert_eq!(closable(&procs, 10, "/apps/browser/BROWSER"), [20, 21]);
+        assert!(closable(&procs, 10, "/opt/basalt/bin/basalt").is_empty());
+        assert!(closable(&procs, 10, "kernel_task").is_empty());
+        assert!(closable(&procs, 10, "").is_empty());
     }
 
     #[test]

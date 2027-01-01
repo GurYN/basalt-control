@@ -46,6 +46,14 @@ main { padding:18px 20px 60px; max-width:1280px; margin:0 auto; }
 .row + .row { margin-top:8px; }
 button, input, textarea { font:inherit; color:var(--text); background:#262a32; border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
 textarea { width:100%; font-family:ui-monospace, Menlo, Consolas, monospace; font-size:12.5px; }
+.an { margin-top:16px; padding:14px 16px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.02); }
+.an-scroll { position:relative; max-height:min(520px, 70vh); overflow:auto; margin-top:8px; padding-right:12px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+.an .md { margin-top:8px; font-size:14px; line-height:1.55; max-width:980px; }
+.an .md p { margin:8px 0; } .an .md h4 { margin:14px 0 4px; font-size:14px; } .an .md ul, .an .md ol { margin:6px 0; padding-left:22px; } .an .md li { margin:3px 0; }
+.an .md table { width:auto; margin:8px 0; font-size:13px; } .an .md th, .an .md td { padding:4px 12px 4px 0; }
+.an .md code { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12.5px; background:rgba(255,255,255,.06); padding:1px 5px; border-radius:4px; }
+.an .md pre { background:rgba(0,0,0,.25); padding:10px; border-radius:8px; overflow:auto; font-size:12.5px; }
+.an-q { margin:14px 0 2px; padding:6px 10px; border-left:3px solid #f0803c; background:rgba(255,255,255,.03); border-radius:0 6px 6px 0; font-size:13.5px; }
 .tsum { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:14px; margin:16px 0 12px; align-items:start; }
 @media (max-width:900px) { .tsum { grid-template-columns:1fr; } }
 .tcard { padding:16px 18px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.02); }
@@ -498,6 +506,44 @@ var FR = {
   'Model': 'Modèle',
   'Start the tuning': 'Lancer le réglage',
   'Tuning started': 'Réglage lancé',
+  'Close': 'Fermer',
+  '{name}: {n} of {k} processes are still there (run as administrator?).': '{name}: {n} processus sur {k} sont encore là (lancé en administrateur ?).',
+  '{name} closed: about {size} of RAM freed.': '{name} fermé: environ {size} de RAM libérés.',
+  'Stops this program at once: what it had not saved is lost.': "Arrête ce programme tout de suite: ce qu'il n'avait pas enregistré est perdu.",
+  'Close stops an application at once, without asking it: what it had not saved is lost. The system\'s programs, the services and Basalt cannot be closed from here.': "Fermer arrête une application tout de suite, sans lui demander: ce qu'elle n'avait pas enregistré est perdu. Les programmes du système, les services et Basalt ne se ferment pas d'ici.",
+  'Details by try': 'Détail par essai',
+  'Same answers': 'Mêmes réponses',
+  'Only the speed changes: the answers stay the same.': 'Seule la vitesse change: les réponses restent les mêmes.',
+  'Can change the answers': 'Peuvent changer les réponses',
+  'Left out unless you tick them: compare the quality in the Benchmark tab before keeping one.': "Laissés de côté sauf si vous les cochez: comparez la qualité dans l'onglet Banc d'essai avant d'en garder un.",
+  'Added by you': 'Ajoutés par vous',
+  'Whether they change the answers is for you to know.': "À vous de savoir s'ils changent les réponses.",
+  'Nothing added yet: for who knows the engine, any setting of Basalt can be tried here.': "Rien d'ajouté pour l'instant: pour qui connaît le moteur, n'importe quel réglage de Basalt peut être essayé ici.",
+  'Analysis': 'Analyse',
+  'written by {model} · {date}': 'écrite par {model} · {date}',
+  'The model is reading the results and writing… this can take a minute.': 'Le modèle lit les résultats et écrit… cela peut prendre une minute.',
+  'The model Basalt has loaded reads the figures of this result, the settings of the profiles and the earlier runs, and says what they show. Its text is an opinion: the figures above are what was measured.': 'Le modèle chargé dans Basalt lit les chiffres de ce résultat, les réglages des profils et les passages précédents, et dit ce qu\'ils montrent. Son texte est un avis: les chiffres ci-dessus sont ce qui a été mesuré.',
+  'Start over': 'Recommencer',
+  'Analyse with {model}': 'Analyser avec {model}',
+  'Analyse': 'Analyser',
+  'A question about this result…': 'Une question sur ce résultat…',
+  'Ask': 'Demander',
+  'No model is loaded: start a profile first, the analysis is written by the model Basalt runs.': 'Aucun modèle n\'est chargé: démarrer un profil d\'abord, l\'analyse est écrite par le modèle que Basalt fait tourner.',
+  'Added by you: whether they change the answers is for you to know': 'Ajoutés par vous: à vous de savoir s\'ils changent les réponses',
+  'Remove from the list': 'Retirer de la liste',
+  'values to try, separated by commas': 'valeurs à essayer, séparées par des virgules',
+  'for example: {v}': 'par exemple: {v}',
+  'Basalt default: {v}': 'défaut de Basalt: {v}',
+  'Choose the setting to add.': 'Choisir le réglage à ajouter.',
+  '"{k}" is already in the list.': '« {k} » est déjà dans la liste.',
+  'Give at least one value to try.': 'Donner au moins une valeur à essayer.',
+  'Add to the list': 'Ajouter à la liste',
+  '"default" stands for the setting left out. A value Basalt refuses shows as a failed trial; the list is kept for the next tunings, for the models that take the setting.': '« défaut » désigne le réglage laissé de côté. Une valeur que Basalt refuse apparaît comme un essai en échec; la liste est gardée pour les prochains réglages, pour les modèles qui acceptent le réglage.',
+  '"{k}" is kept, but this model does not take it: it will show for the models that do.': '« {k} » est gardé, mais ce modèle ne l\'accepte pas: il apparaîtra pour les modèles qui l\'acceptent.',
+  'Three measures of the profile as it is spread over {a}: a value had to gain more than {b}, on two measures, to be kept.': 'Trois mesures du profil tel qu\'il est s\'étalaient sur {a}: une valeur devait gagner plus de {b}, sur deux mesures, pour être gardée.',
+  'Measured a second time right after what was kept: {g}': 'Mesurée une seconde fois juste après ce qui était gardé: {g}',
+  'The first measure beat what was kept; measured a second time right after it, the gain did not hold': 'La première mesure battait ce qui était gardé; mesurée une seconde fois juste après, le gain n\'a pas tenu',
+  'not confirmed: {g}': 'non confirmé: {g}',
   'Overall score, out of 100': 'Note globale, sur 100',
   'Check: both measured again': 'Vérification: les deux remesurés',
   'Estimate from the tries': 'Estimation d\'après les essais',
@@ -541,7 +587,7 @@ var FR = {
   'In percent. The threshold is one and a half times the noise measured at the start, and never under this.': 'En pourcentage. Le seuil vaut une fois et demie le bruit mesuré au départ, et jamais moins que ceci.',
   'Back to the built-in tests': 'Revenir aux tests d\'origine',
   'Up to {n} starts of Basalt, about {m} min (a rough figure: it depends on how long the model takes to load).': 'Jusqu\'à {n} démarrages de Basalt, environ {m} min (ordre de grandeur: cela dépend du temps de chargement du modèle).',
-  'Basalt is started with the profile as it is, then once for each value tried, and measured each time: writing speed on a long answer and on code given back with a small change, reading speed on a long text. The profile is measured twice first, to know how much two measures of the same thing differ; a value is kept only when it beats what is kept so far by more than that. At the end, the profile as it is and the suggested settings are measured again one after the other. The result is a suggestion: nothing changes in your profile until you apply it.': 'Basalt est démarré avec le profil tel qu\'il est, puis une fois par valeur essayée, et mesuré à chaque fois: vitesse d\'écriture sur une longue réponse et sur du code rendu avec une petite modification, vitesse de lecture sur un long texte. Le profil est d\'abord mesuré deux fois, pour savoir de combien deux mesures de la même chose diffèrent; une valeur n\'est gardée que si elle dépasse de plus que cela ce qui est gardé jusque-là. À la fin, le profil tel qu\'il est et les réglages suggérés sont mesurés de nouveau l\'un après l\'autre. Le résultat est une suggestion: rien ne change dans votre profil tant que vous ne l\'appliquez pas.',
+  'Basalt is started with the profile as it is, then once for each value tried, and measured each time: writing speed on a long answer and on code given back with a small change, reading speed on a long text. The profile is measured three times first, to know how much measures of the same thing differ. A value that beats what is kept so far by more than that is measured a second time, right after what is kept, and is kept only if the gain holds. At the end, the profile as it is and the suggested settings are measured again one after the other. The result is a suggestion: nothing changes in your profile until you apply it.': 'Basalt est démarré avec le profil tel qu\'il est, puis une fois par valeur essayée, et mesuré à chaque fois: vitesse d\'écriture sur une longue réponse et sur du code rendu avec une petite modification, vitesse de lecture sur un long texte. Le profil est d\'abord mesuré trois fois, pour savoir de combien des mesures de la même chose diffèrent. Une valeur qui bat ce qui est gardé de plus que cet écart est mesurée une seconde fois, juste après ce qui est gardé, et n\'est gardée que si le gain tient. À la fin, le profil tel qu\'il est et les réglages suggérés sont mesurés de nouveau l\'un après l\'autre. Le résultat est une suggestion: rien ne change dans votre profil tant que vous ne l\'appliquez pas.',
   'Tokens written per second when the answer gives back code it was given, with a small change: what editing a file looks like': 'Tokens écrits par seconde quand la réponse rend du code qu\'elle a reçu, avec une petite modification: ce à quoi ressemble l\'édition d\'un fichier',
   'Rewriting': 'Réécriture',
   'Against what was kept when this value was tried: this is what decides': 'Par rapport à ce qui était gardé quand cette valeur a été essayée: c\'est ce qui décide',
@@ -798,6 +844,106 @@ function api(method, path, body) {
 function run(promise, okMsg) {
   return promise.then(function (r) { if (okMsg) toast(okMsg); return r; }, function (e) { toast(e.message, true); throw e; });
 }
+// Markdown as the models write it, drawn as elements (never as HTML): headings, lists, tables, code, bold.
+function mdInline(text, into) {
+  var re = /(\*\*[^*]+\*\*|`[^`]+`)/g, at = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > at) into.appendChild(document.createTextNode(text.slice(at, m.index)));
+    var s = m[0];
+    into.appendChild(s.charAt(0) === '`' ? h('code', { text: s.slice(1, -1) }) : h('strong', { text: s.slice(2, -2) }));
+    at = m.index + s.length;
+  }
+  if (at < text.length) into.appendChild(document.createTextNode(text.slice(at)));
+  return into;
+}
+function mdNode(text) {
+  var box = h('div', { class: 'md' }), lines = String(text).replace(/\r/g, '').split('\n'), i = 0;
+  var cells = function (l) { return l.trim().replace(/^\||\|$/g, '').split('|').map(function (c) { return c.trim(); }); };
+  while (i < lines.length) {
+    var l = lines[i];
+    if (/^\s*```/.test(l)) {
+      var code = []; i++;
+      while (i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i++]);
+      i++; box.appendChild(h('pre', { text: code.join('\n') })); continue;
+    }
+    if (/^\s*\|.*\|\s*$/.test(l)) {
+      var tb = h('table'), first = true;
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
+        var row = cells(lines[i++]);
+        if (row.every(function (c) { return /^:?-{2,}:?$/.test(c); })) continue;
+        var tr = h('tr');
+        row.forEach(function (c) { tr.appendChild(mdInline(c, h(first ? 'th' : 'td'))); });
+        tb.appendChild(tr); first = false;
+      }
+      box.appendChild(tb); continue;
+    }
+    var hd = /^\s*(#{1,4})\s+(.*)$/.exec(l);
+    if (hd) { box.appendChild(mdInline(hd[2], h('h4'))); i++; continue; }
+    if (/^\s*([-*]|\d+[.)])\s+/.test(l)) {
+      var ordered = /^\s*\d+[.)]\s+/.test(l), list = h(ordered ? 'ol' : 'ul');
+      while (i < lines.length && /^\s*([-*]|\d+[.)])\s+/.test(lines[i])) {
+        var item = lines[i++].replace(/^\s*([-*]|\d+[.)])\s+/, '');
+        while (i < lines.length && /^\s{2,}\S/.test(lines[i]) && !/^\s*([-*]|\d+[.)])\s+/.test(lines[i])) item += ' ' + lines[i++].trim();
+        list.appendChild(mdInline(item, h('li')));
+      }
+      box.appendChild(list); continue;
+    }
+    if (!l.trim()) { i++; continue; }
+    var para = [l.trim()]; i++;
+    while (i < lines.length && lines[i].trim() && !/^\s*(#{1,4}\s|[-*]\s|\d+[.)]\s|\||```)/.test(lines[i])) para.push(lines[i++].trim());
+    box.appendChild(mdInline(para.join(' '), h('p')));
+  }
+  return box;
+}
+// The analysis of a tuning or a benchmark, written on demand by the model Basalt has loaded. One box per result,
+// kept while the page lives: a redraw of the result puts the same box back, with what was being typed.
+var AN = {};
+function analysisBox(kind, id) {
+  var key = kind + '-' + id;
+  if (AN[key]) return AN[key];
+  var box = h('div', { class: 'an' }), busy = false, state = null;
+  function ask(question) {
+    if (busy) return;
+    busy = true; draw();
+    api('POST', '/analysis/' + kind + '/' + id, { question: question || '' }).then(function (r) { busy = false; state.saved = r.saved; draw(); },
+      function (e) { busy = false; draw(); toast(e.message, true); });
+  }
+  function draw() {
+    clear(box);
+    var saved = state && state.saved, model = state && state.model;
+    box.appendChild(h('div', { class: 'row', style: 'justify-content:space-between' },
+      h('strong', { text: t('Analysis') }),
+      saved ? h('span', { class: 'dim', style: 'font-size:12.5px', text: t('written by {model} · {date}', { model: saved.model, date: new Date(saved.at * 1000).toLocaleString(LOCALE) }) }) : null));
+    if (!state) { box.appendChild(h('div', { class: 'dim', text: '…' })); return; }
+    // The conversation scrolls in its own frame: follow-up questions do not push the rest of the page away.
+    var sc = h('div', { class: 'an-scroll' }), lastQ = null;
+    if (saved) saved.turns.forEach(function (turn) {
+      var el = turn.role === 'user' ? h('div', { class: 'an-q', text: turn.content }) : mdNode(turn.content);
+      if (turn.role === 'user') lastQ = el;
+      sc.appendChild(el);
+    });
+    if (saved) { box.appendChild(sc); sc.scrollTop = busy ? sc.scrollHeight : lastQ ? lastQ.offsetTop - 6 : 0; }
+    if (busy) { box.appendChild(h('div', { class: 'dim', style: 'margin-top:8px', text: t('The model is reading the results and writing… this can take a minute.') })); return; }
+    if (!saved) {
+      box.appendChild(h('div', { class: 'dim', style: 'margin:6px 0 10px;font-size:13px', text: t('The model Basalt has loaded reads the figures of this result, the settings of the profiles and the earlier runs, and says what they show. Its text is an opinion: the figures above are what was measured.') }));
+    }
+    var go = h('button', { class: saved ? 'small' : 'primary', text: saved ? t('Start over') : (model ? t('Analyse with {model}', { model: model }) : t('Analyse')), onclick: function () { ask(''); } });
+    go.disabled = !model;
+    if (saved) {
+      var q = h('input', { placeholder: t('A question about this result…'), style: 'flex:1;min-width:220px', onkeydown: function (e) { if (e.key === 'Enter' && q.value.trim() && model) ask(q.value.trim()); } });
+      var send = h('button', { class: 'small', text: t('Ask'), onclick: function () { if (q.value.trim()) ask(q.value.trim()); } });
+      send.disabled = !model;
+      box.appendChild(h('div', { class: 'row', style: 'margin-top:10px;gap:8px' }, q, send, go,
+        h('button', { class: 'small danger', text: t('Delete'), onclick: function () { api('DELETE', '/analysis/' + kind + '/' + id).then(function () { state.saved = null; draw(); }, function (e) { toast(e.message, true); }); } })));
+    } else box.appendChild(h('div', { class: 'row' }, go));
+    if (!model) box.appendChild(h('div', { class: 'dim', style: 'margin-top:6px;font-size:12.5px', text: t('No model is loaded: start a profile first, the analysis is written by the model Basalt runs.') }));
+  }
+  function load() { api('GET', '/analysis/' + kind + '/' + id).then(function (r) { state = r; draw(); }, function () { state = { saved: null, model: null }; draw(); }); }
+  box.refresh = load;
+  draw(); load();
+  AN[key] = box;
+  return box;
+}
 // A destructive button asks twice in place: no browser dialog.
 function confirmButton(label, cls, action) {
   var armed = false, timer = null;
@@ -895,11 +1041,11 @@ function viewConsole() {
 function viewBench(m) {
   var setup = h('div', { class: 'card' }, h('h2', { text: t('Compare profiles on the same requests') })), setupBody = h('div');
   var resCard = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Results') })), resBody = h('div', null, h('div', { class: 'dim', text: t('No results shown.') }));
-  // The marks of a run in one card, what each request gave in the next.
-  var detCard = h('div', { class: 'card hide', style: 'margin-top:14px' }, h('h2', { text: t('Details by request') })), detBody = h('div');
+  // One result, one card: the summary first, then the analysis, then the detail in a frame of its own.
+  var detCard = h('div', { class: 'an hide' }, h('strong', { text: t('Details by request') })), detBody = h('div', { style: 'margin-top:8px' });
   var histCard = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Past benchmarks') })), histBody = h('div');
-  setup.appendChild(setupBody); resCard.appendChild(resBody); detCard.appendChild(detBody); histCard.appendChild(histBody);
-  add(m, [setup, resCard, detCard, histCard]);
+  setup.appendChild(setupBody); resCard.appendChild(resBody); detCard.appendChild(detBody); resCard.appendChild(detCard); histCard.appendChild(histBody);
+  add(m, [setup, resCard, histCard]);
   var pick = {}, msel = {}, tsel = {}, ssel = {}, open = {}, full = null, shown = null, lastDrawn = '', lastHist = '', wasBusy = false, runTests, custom, goBtn, limit, suiteBox = h('div');
 
   // Public benchmarks: fetched once from Hugging Face, then run like the other requests.
@@ -1110,6 +1256,7 @@ function viewBench(m) {
     clear(detBody); detCard.classList.toggle('hide', !r.columns.length);
     if (!r.columns.length) return;
     var scoreBox = h('div', { style: 'margin-top:10px' }); resBody.appendChild(scoreBox);
+    if (r.status !== 'running') resBody.appendChild(analysisBox('bench', r.id));
     var tb = h('table'), hr = h('tr', null, h('th', { text: t('Request') }));
     r.columns.forEach(function (c) {
       hr.appendChild(h('th', null, h('div', { text: c.profile }), h('div', { class: 'dim', style: 'font-weight:400', text: c.error ? '' : (c.model || '…') + (c.load_seconds != null ? ' · ' + t('loaded in {s} s', { s: c.load_seconds.toFixed(0) }) : '') }),
@@ -1221,10 +1368,12 @@ function viewBench(m) {
 function viewTune(m) {
   var setup = h('div', { class: 'card' }, h('h2', { text: t('Find the fastest settings for this machine') })), setupBody = h('div');
   var resCard = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Result') })), resBody = h('div', null, h('div', { class: 'dim', text: t('No results shown.') }));
+  // One result, one card: the summary first, then the analysis, then the detail in a frame of its own.
+  var detCard = h('div', { class: 'an hide' }, h('strong', { text: t('Details by try') })), detBody = h('div', { style: 'margin-top:8px' });
   var histCard = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Past tunings') })), histBody = h('div');
-  setup.appendChild(setupBody); resCard.appendChild(resBody); histCard.appendChild(histBody);
+  setup.appendChild(setupBody); resCard.appendChild(resBody); detCard.appendChild(detBody); resCard.appendChild(detCard); histCard.appendChild(histBody);
   add(m, [setup, resCard, histCard]);
-  var profiles = [], pid = null, model = '', dims = [], dsel = {}, shown = null, lastDrawn = '', lastHist = '', wasBusy = false;
+  var profiles = [], pid = null, model = '', dims = [], extras = [], dsel = {}, dtab = 'exact', shown = null, lastDrawn = '', lastHist = '', wasBusy = false;
   var repeats = 3, weight = 60, words = 6000, goBtn, stopBtn, dimBox = h('div'), estimate = h('span', { class: 'dim' });
   var customPill = h('span', { class: 'pill warn hide', style: 'font-size:11.5px;padding:1px 8px', title: t('The requests are not the built-in ones: a tuning made with them does not compare with the others'), text: t('custom tests') });
   // The requests the measures are made with, in a dialog of the page.
@@ -1270,15 +1419,16 @@ function viewTune(m) {
     });
     return box;
   }
-  // The values a tuning tries: those that are not the one in place. Four more starts go with them: the profile as it
-  // is twice at the beginning (the second says how noisy the measures are), then both ends again to check the result.
+  // The values a tuning tries: those that are not the one in place. Five more starts go with them: the profile as it
+  // is three times at the beginning (how far apart they are says how noisy the measures are), then both ends again to
+  // check the result. A value that wins is measured again with what is kept: two more starts a setting at most.
   function tries() {
     return dims.filter(function (d) { return dsel[d.key]; }).reduce(function (n, d) {
       return n + d.values.filter(function (v) { return JSON.stringify(v) !== JSON.stringify(d.current); }).length;
     }, 0);
   }
   function drawEstimate() {
-    var k = tries(), n = k + 4, minutes = Math.max(1, Math.round(n * (40 + repeats * (20 + words / 500)) / 60));
+    var picked = dims.filter(function (d) { return dsel[d.key]; }).length, k = tries(), n = k + 5 + 2 * picked, minutes = Math.max(1, Math.round((k + 5 + picked) * (40 + repeats * (20 + words / 500)) / 60));
     estimate.textContent = !k ? t('Tick at least one setting.') : t('Up to {n} starts of Basalt, about {m} min (a rough figure: it depends on how long the model takes to load).', { n: n, m: minutes });
     if (goBtn) goBtn.disabled = !k || wasBusy;
   }
@@ -1288,33 +1438,83 @@ function viewTune(m) {
       dimBox.appendChild(h('div', { class: 'dim', style: 'margin-top:10px', text: t('Nothing to tune for this model: this version does not know its engine, or the installed Basalt has no flag table.') }));
       drawEstimate(); return;
     }
-    [[true, t('Same answers: only the speed changes')], [false, t('Can change the answers: left out unless you tick them')]].forEach(function (g) {
-      var list = dims.filter(function (d) { return d.exact === g[0]; });
-      if (!list.length) return;
-      dimBox.appendChild(h('div', { class: g[0] ? 'dim' : 'warn', style: 'margin:14px 0 4px;font-size:12.5px;font-weight:600', text: g[1] }));
+    var props = schemaProps('model');
+    // Three tabs instead of one long list; each says how many of its settings are ticked, so none is forgotten.
+    var groups = [['exact', t('Same answers'), t('Only the speed changes: the answers stay the same.'), function (d) { return !d.custom && d.exact === true; }],
+      ['lossy', t('Can change the answers'), t('Left out unless you tick them: compare the quality in the Benchmark tab before keeping one.'), function (d) { return !d.custom && d.exact !== true; }],
+      ['mine', t('Added by you'), t('Whether they change the answers is for you to know.'), function (d) { return !!d.custom; }]].filter(function (g) { return g[0] === 'mine' || dims.some(g[3]); });
+    if (!groups.some(function (g) { return g[0] === dtab; })) dtab = groups[0][0];
+    function label(g) { var l = dims.filter(g[3]); return g[1] + ' · ' + l.filter(function (d) { return dsel[d.key]; }).length + '/' + l.length; }
+    var tabs = seg(groups.map(function (g) { return [g[0], label(g)]; }), dtab, function (v) { dtab = v; drawDims(); });
+    function relabel() { groups.forEach(function (g, i) { tabs.children[i].textContent = label(g); }); }
+    dimBox.appendChild(h('div', { style: 'margin-top:14px' }, tabs));
+    groups.filter(function (g) { return g[0] === dtab; }).forEach(function (g) {
+      var list = dims.filter(g[3]);
+      dimBox.appendChild(h('div', { class: g[0] === 'lossy' ? 'warn' : 'dim', style: 'margin:10px 0 4px;font-size:12.5px', text: list.length || g[0] !== 'mine' ? g[2] : t('Nothing added yet: for who knows the engine, any setting of Basalt can be tried here.') }));
       list.forEach(function (d) {
-        var c = h('input', { type: 'checkbox', checked: !!dsel[d.key], onchange: function () { dsel[d.key] = c.checked; drawEstimate(); } });
+        var c = h('input', { type: 'checkbox', checked: !!dsel[d.key], onchange: function () { dsel[d.key] = c.checked; relabel(); drawEstimate(); } });
         var vals = h('span', { style: 'display:inline-flex;gap:4px;flex-wrap:wrap' });
         d.values.forEach(function (v) {
           var here = JSON.stringify(v) === JSON.stringify(d.current);
           vals.appendChild(h('span', { class: 'pill' + (here ? ' ok' : ''), style: 'font-size:11.5px;padding:1px 8px', title: here ? t('The value in place') : '', text: shownValue(v) }));
         });
+        var note = d.note;
+        if (d.custom) { note = props[d.key] ? String(props[d.key].description || '') : t('Setting not in the schema of this Basalt version.'); if (note.length > 260) note = note.slice(0, 260) + '…'; }
+        var drop = d.custom ? h('button', { class: 'small', title: t('Remove from the list'), text: '×', onclick: function (e) { e.preventDefault(); saveExtras(extras.filter(function (x) { return x.key !== d.key; })); } }) : null;
         dimBox.appendChild(h('label', { style: 'display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)' },
-          c, h('span', { class: 'row', style: 'gap:8px' }, h('span', { text: d.title }), h('span', { class: 'mono dim', text: d.key }), vals),
-          h('span'), h('span', { class: 'dim', style: 'font-size:12.5px', text: d.note })));
+          c, h('span', { class: 'row', style: 'gap:8px' }, d.custom ? null : h('span', { text: d.title }), h('span', { class: d.custom ? 'mono' : 'mono dim', text: d.key }), vals, drop),
+          h('span'), h('span', { class: 'dim', style: 'font-size:12.5px', text: note })));
       });
     });
+    if (dtab !== 'mine') { drawEstimate(); return; }
+    // One more setting, for who knows the engine: its name among those of the schema, and the values to try.
+    var listed = {}; dims.forEach(function (d) { listed[d.key] = true; });
+    var keyIn = combo(Object.keys(props).filter(function (k) { return !MANAGED[k] && !listed[k]; }).sort().map(function (k) { return { value: k, label: k, note: props[k].description }; }),
+      { placeholder: t('add a setting…'), style: 'width:240px', onenter: function () { suggest(); valIn.focus(); } });
+    var valIn = h('input', { placeholder: t('values to try, separated by commas'), style: 'width:300px', onkeydown: function (e) { if (e.key === 'Enter') addExtra(); } });
+    var hint = h('span', { class: 'dim', style: 'font-size:12.5px' });
+    function suggest() {
+      var d = props[keyIn.value.trim().replace(/^--/, '')];
+      hint.textContent = !d ? '' : d.type === 'boolean' ? t('for example: {v}', { v: t('on') + ', ' + t('off') }) : d.enum ? t('for example: {v}', { v: d.enum.join(', ') }) : d.default !== undefined && d.default !== null ? t('Basalt default: {v}', { v: String(d.default) }) : '';
+    }
+    keyIn.addEventListener('input', suggest); keyIn.addEventListener('change', suggest); keyIn.addEventListener('focusout', function () { setTimeout(suggest, 150); });
+    function addExtra() {
+      var k = keyIn.value.trim().replace(/^--/, ''), values = [];
+      valIn.value.split(',').forEach(function (s) {
+        s = s.trim(); if (!s) return;
+        var low = s.toLowerCase(), v = low === 'default' || low === t('default') ? null : low === 'on' || low === t('on') ? true : low === 'off' || low === t('off') ? false : parseValue(s);
+        if (!values.some(function (x) { return JSON.stringify(x) === JSON.stringify(v); })) values.push(v);
+      });
+      if (!k) { toast(t('Choose the setting to add.'), true); return; }
+      if (listed[k]) { toast(t('"{k}" is already in the list.', { k: k }), true); return; }
+      if (!values.length) { toast(t('Give at least one value to try.'), true); return; }
+      saveExtras(extras.filter(function (x) { return x.key !== k; }).concat([{ key: k, values: values }]), k);
+    }
+    dimBox.appendChild(h('div', { class: 'row', style: 'margin-top:12px;gap:8px;flex-wrap:wrap' }, keyIn, valIn, h('button', { class: 'small', text: t('Add to the list'), onclick: addExtra }), hint));
+    dimBox.appendChild(h('div', { class: 'dim', style: 'margin-top:4px;font-size:12.5px', text: t('"default" stands for the setting left out. A value Basalt refuses shows as a failed trial; the list is kept for the next tunings, for the models that take the setting.') }));
     drawEstimate();
   }
-  function loadDims() {
-    dims = []; drawDims();
+  // The list of settings added by hand is saved whole; the one just added comes back ticked.
+  function saveExtras(list, added) {
+    api('PUT', '/tune/dims', list).then(function () {
+      loadDims(added, function () {
+        if (added && !dims.some(function (d) { return d.key === added; })) toast(t('"{k}" is kept, but this model does not take it: it will show for the models that do.', { k: added }), true);
+      });
+    }, function (e) { toast(e.message, true); });
+  }
+  function loadDims(tick, then) {
+    var keep = tick ? dsel : null;
+    if (!tick) { dims = []; drawDims(); }
     if (!pid) return;
     var want = pid + '|' + model;
-    api('GET', '/tune?profile_id=' + encodeURIComponent(pid) + (model ? '&model=' + encodeURIComponent(model) : '')).then(function (r) {
+    Promise.all([api('GET', '/tune?profile_id=' + encodeURIComponent(pid) + (model ? '&model=' + encodeURIComponent(model) : '')),
+      S.schema ? Promise.resolve(S.schema) : api('GET', '/schema').catch(function () { return null; })]).then(function (both) {
+      var r = both[0]; S.schema = both[1];
       if (want !== pid + '|' + model) return;
-      dims = r.dims || []; dsel = {};
-      dims.forEach(function (d) { dsel[d.key] = d.exact; });
+      dims = r.dims || []; extras = r.extras || []; dsel = {};
+      dims.forEach(function (d) { dsel[d.key] = keep && d.key in keep ? keep[d.key] : d.key === tick ? true : d.exact && !d.custom; });
       drawDims();
+      if (then) then();
     }, function (e) { toast(e.message, true); });
   }
   function drawSetup() {
@@ -1339,7 +1539,7 @@ function viewTune(m) {
     } });
     stopBtn = h('button', { class: 'hide', text: t('Cancel'), onclick: function () { run(api('POST', '/tune/cancel'), t('Cancelling after the measure going on…')).then(poll, function () {}); } });
     add(setupBody, [
-      h('div', { class: 'dim', style: 'margin-bottom:10px', text: t('Basalt is started with the profile as it is, then once for each value tried, and measured each time: writing speed on a long answer and on code given back with a small change, reading speed on a long text. The profile is measured twice first, to know how much two measures of the same thing differ; a value is kept only when it beats what is kept so far by more than that. At the end, the profile as it is and the suggested settings are measured again one after the other. The result is a suggestion: nothing changes in your profile until you apply it.') }),
+      h('div', { class: 'dim', style: 'margin-bottom:10px', text: t('Basalt is started with the profile as it is, then once for each value tried, and measured each time: writing speed on a long answer and on code given back with a small change, reading speed on a long text. The profile is measured three times first, to know how much measures of the same thing differ. A value that beats what is kept so far by more than that is measured a second time, right after what is kept, and is kept only if the gain holds. At the end, the profile as it is and the suggested settings are measured again one after the other. The result is a suggestion: nothing changes in your profile until you apply it.') }),
       h('div', { class: 'row' }, h('span', { class: 'dim', text: t('Profile') }),
         picker(profiles.map(function (p) { return { value: p.id, label: p.name }; }), pid, { onchange: function (v) { pid = v; drawModels(); } }), modelBox),
       dimBox,
@@ -1358,7 +1558,7 @@ function viewTune(m) {
   function drawRun(r) {
     var key = JSON.stringify(r); if (key === lastDrawn) return; lastDrawn = key;
     clear(resBody);
-    var live = r.status === 'running', done = (r.baseline ? 1 : 0) + (r.noise_pct != null ? 1 : 0) + r.trials.length;
+    var live = r.status === 'running', done = r.starts || (r.baseline ? 1 : 0) + (r.noise_pct != null ? 1 : 0) + r.trials.length;
     var pct = function (x) { return x.toLocaleString(LOCALE, { maximumFractionDigits: 1 }) + ' %'; };
     add(resBody, h('div', { class: 'row' }, h('strong', { text: r.profile + (r.model ? ' · ' + r.model : '') }),
       h('span', { class: 'dim', text: new Date(r.started * 1000).toLocaleString(LOCALE) }),
@@ -1369,13 +1569,15 @@ function viewTune(m) {
       add(resBody, [h('div', { class: 'dim', style: 'margin-top:8px', text: r.step }),
         h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.round(100 * done / Math.max(1, r.total)) + '%' }))]);
     }
-    var tb = h('table', { style: 'margin-top:10px' }, h('tr', null, h('th', { text: t('Setting') }), h('th', { text: t('Value') }), h('th', { class: 'num', text: t('Loading') }),
+    clear(detBody); detCard.classList.toggle('hide', !r.baseline && !r.trials.length);
+    var tb = h('table', null, h('tr', null, h('th', { text: t('Setting') }), h('th', { text: t('Value') }), h('th', { class: 'num', text: t('Loading') }),
       h('th', { class: 'num', title: t('Tokens written per second, on a long answer'), text: t('Writing') }), h('th', { class: 'num', title: t('Tokens written per second when the answer gives back code it was given, with a small change: what editing a file looks like'), text: t('Rewriting') }), h('th', { class: 'num', title: t('Tokens read per second, on a long text'), text: t('Reading') }),
       h('th', { class: 'num', text: 'VRAM' }), h('th', { class: 'num', text: 'RAM' }), h('th', { class: 'num', title: t('Against what was kept when this value was tried: this is what decides'), text: t('Against the kept') }), h('th', { class: 'num', text: t('Against the start') }), h('th')));
     function row(x, first) {
       var verdict = x.error ? h('span', { class: 'pill err', title: x.error, text: t('failed') })
         : first ? h('span', { class: 'dim', text: t('reference') })
-        : x.kept ? h('span', { class: 'pill ok', text: t('kept') })
+        : x.kept ? h('span', { class: 'pill ok', title: x.again != null ? t('Measured a second time right after what was kept: {g}', { g: gain(x.again) }) : '', text: t('kept') })
+        : x.again != null ? h('span', { class: 'pill warn', title: t('The first measure beat what was kept; measured a second time right after it, the gain did not hold'), text: t('not confirmed: {g}', { g: gain(x.again) }) })
         : x.over_best != null && x.over_best > 1.005 ? h('span', { class: 'dim', title: t('A gain no larger than what two measures of the same settings differ by'), text: t('within the noise') }) : h('span', { class: 'dim', text: t('no gain') });
       tb.appendChild(h('tr', null,
         h('td', null, first ? t('Profile as it is') : (x.title || x.key), !first && x.exact === false ? h('span', { class: 'warn', title: t('Can change the answers'), text: ' ⚠' }) : null),
@@ -1390,15 +1592,16 @@ function viewTune(m) {
     }
     if (r.baseline) row(r.baseline, true);
     r.trials.forEach(function (x) { row(x, false); });
-    resBody.appendChild(tb);
-    if (r.baseline && r.baseline.prompt_tokens) resBody.appendChild(h('div', { class: 'dim', style: 'margin-top:6px;font-size:12.5px', text: t('Speeds in tokens per second, the median of {n} measures; the text read is about {k} tokens. Each line is measured on top of the values kept above it.', { n: r.repeats, k: r.baseline.prompt_tokens.toLocaleString(LOCALE) })
-      + (r.noise_pct != null ? ' ' + t('Two measures of the profile as it is differed by {a}: a value had to gain more than {b} to be kept.', { a: pct(r.noise_pct), b: pct(r.threshold_pct) }) : '') }));
+    detBody.appendChild(tb);
+    if (r.baseline && r.baseline.prompt_tokens) detBody.appendChild(h('div', { class: 'dim', style: 'margin-top:6px;font-size:12.5px', text: t('Speeds in tokens per second, the median of {n} measures; the text read is about {k} tokens. Each line is measured on top of the values kept above it.', { n: r.repeats, k: r.baseline.prompt_tokens.toLocaleString(LOCALE) })
+      + (r.noise_pct == null ? '' : ' ' + (r.starts ? t('Three measures of the profile as it is spread over {a}: a value had to gain more than {b}, on two measures, to be kept.', { a: pct(r.noise_pct), b: pct(r.threshold_pct) }) : t('Two measures of the profile as it is differed by {a}: a value had to gain more than {b} to be kept.', { a: pct(r.noise_pct), b: pct(r.threshold_pct) }))) }));
     if (live) return;
     var keys = Object.keys(r.changes || {});
     if (!keys.length) {
       resBody.appendChild(h('div', { style: 'margin-top:12px', text: r.baseline && r.baseline.error ? t('The profile as it is could not be measured: nothing was tried.')
         : r.status === 'cancelled' ? t('Cancelled before anything beat the profile as it is.')
         : t('Nothing beat the profile as it is by more than {b}: for these measures it is already well set.', { b: pct(r.threshold_pct || 2) }) }));
+      if (r.baseline && !r.baseline.error) resBody.appendChild(analysisBox('tune', r.id));
       return;
     }
     var lossy = r.trials.some(function (x) { return x.kept && x.exact === false; });
@@ -1437,6 +1640,7 @@ function viewTune(m) {
         h('button', { class: c && !c.confirmed ? '' : 'primary', text: t('Apply to "{name}"', { name: r.profile }), onclick: function () { run(api('POST', '/tune/' + r.id + '/apply', { copy: false }), t('Profile updated')).then(function () { view(r.id); }, function () {}); } }),
         h('button', { text: t('Save as a new profile'), onclick: function () { run(api('POST', '/tune/' + r.id + '/apply', { copy: true }), t('New profile created')).then(function () { view(r.id); }, function () {}); } }),
         h('span', { class: 'dim', text: t('Your choice: nothing is applied by itself. It takes effect the next time the profile starts.') }))]);
+    resBody.appendChild(analysisBox('tune', r.id));
   }
   function view(id) { api('GET', '/tune/' + id).then(function (whole) { shown = id; lastDrawn = ''; drawRun(whole); lastHist = ''; poll(); }, function (e) { toast(e.message, true); }); }
   function drawHist(runs) {
@@ -2004,7 +2208,7 @@ function viewSystem(m) {
   sec.appendChild(sBody);
   var mem = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Programs in memory') })), mBody = h('div', { class: 'dim', text: t('Reading…') }), showAll = false, lastProcs = null;
   mem.appendChild(mBody);
-  // What holds the RAM beside Basalt. Read only: nothing is stopped from here.
+  // What holds the RAM beside Basalt. Only an application can be closed from here: not the system's programs, a service or Basalt.
   function drawProcs(r) {
     lastProcs = r; clear(mBody); mBody.className = '';
     var kinds = { basalt: [t('Basalt'), 'ok'], app: [t('application'), ''], service: [t('service'), ''], system: [t('system'), ''] };
@@ -2012,17 +2216,30 @@ function viewSystem(m) {
     add(mBody, [h('div', { class: 'row' }, h('span', { text: t('Outside Basalt and the system, the programs listed here hold {size} of RAM.', { size: gb(others) }) }), h('span', { style: 'flex:1' }),
         h('label', { class: 'row', style: 'gap:6px' }, h('input', { type: 'checkbox', checked: showAll, onchange: function () { showAll = this.checked; drawProcs(lastProcs); } }), h('span', { class: 'dim', text: t('Show the system\'s own too') })),
         h('button', { class: 'small', text: t('Refresh'), onclick: loadProcs })),
-      h('div', { class: 'dim', style: 'margin:6px 0 8px;font-size:12.5px', text: t('Grouped by program, the heaviest first. The RAM is what each holds now; closing one frees about that much, less what it shares with others.') + (r.vram_known ? '' : ' ' + t('The driver gives no VRAM figure per program here.')) })]);
-    var tb = h('table', null, h('tr', null, h('th', { text: t('Program') }), h('th'), h('th', { class: 'num', text: t('Processes') }), h('th', { class: 'num', text: 'RAM' }), r.vram_known ? h('th', { class: 'num', text: 'VRAM' }) : null));
+      h('div', { class: 'dim', style: 'margin:6px 0 8px;font-size:12.5px', text: t('Grouped by program, the heaviest first. The RAM is what each holds now; closing one frees about that much, less what it shares with others.') + ' ' + t('Close stops an application at once, without asking it: what it had not saved is lost. The system\'s programs, the services and Basalt cannot be closed from here.') + (r.vram_known ? '' : ' ' + t('The driver gives no VRAM figure per program here.')) })]);
+    var tb = h('table', null, h('tr', null, h('th', { text: t('Program') }), h('th'), h('th', { class: 'num', text: t('Processes') }), h('th', { class: 'num', text: 'RAM' }), r.vram_known ? h('th', { class: 'num', text: 'VRAM' }) : null, h('th')));
     var list = r.groups.filter(function (g) { return showAll || g.kind !== 'system'; }), cut = 150;
     list.slice(0, cut).forEach(function (g) {
       tb.appendChild(h('tr', null, h('td', null, h('div', { text: g.name }), g.exe ? h('div', { class: 'mono dim', style: 'font-size:11.5px;word-break:break-all', text: g.exe }) : null),
         h('td', null, h('span', { class: 'pill ' + kinds[g.kind][1], style: 'font-size:11.5px;padding:1px 8px', text: kinds[g.kind][0] })),
         h('td', { class: 'num dim', text: String(g.count) }), h('td', { class: 'num', text: gb(g.ram_bytes) }),
-        r.vram_known ? h('td', { class: 'num', text: g.vram_mib == null ? '–' : gb(g.vram_mib * 1048576) }) : null));
+        r.vram_known ? h('td', { class: 'num', text: g.vram_mib == null ? '–' : gb(g.vram_mib * 1048576) }) : null,
+        h('td', { class: 'num' }, g.kind === 'app' && g.exe ? closer(g) : null)));
     });
     mBody.appendChild(h('div', { class: 'scrollbox', tabindex: '0', role: 'region', 'aria-label': t('Programs in memory') }, tb));
     if (list.length > cut) mBody.appendChild(h('div', { class: 'dim', style: 'margin-top:6px;font-size:12.5px', text: t('{n} lighter programs are not shown.', { n: list.length - cut }) }));
+  }
+  // Closing is by force, and asked twice in place.
+  function closer(g) {
+    var b = confirmButton(t('Close'), 'small danger', function () {
+      b.disabled = true;
+      api('POST', '/processes/close', { exe: g.exe }).then(function (r) {
+        toast(r.left ? t('{name}: {n} of {k} processes are still there (run as administrator?).', { name: g.name, n: r.left, k: r.found }) : t('{name} closed: about {size} of RAM freed.', { name: g.name, size: gb(r.ram_bytes) }), !!r.left);
+        setTimeout(loadProcs, 600);
+      }, function (e) { toast(e.message, true); loadProcs(); });
+    });
+    b.title = t('Stops this program at once: what it had not saved is lost.');
+    return b;
   }
   function loadProcs() { api('GET', '/processes').then(drawProcs, function (e) { toast(e.message, true); }); }
   var boot = h('div', { class: 'card', style: 'margin-top:14px' }, h('h2', { text: t('Startup') })), bBody = h('div', { class: 'dim', text: t('Reading…') });

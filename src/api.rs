@@ -122,6 +122,7 @@ pub fn router(app: St) -> Router {
         .route("/actions/{name}", post(action))
         .route("/system", get(system))
         .route("/processes", get(processes))
+        .route("/processes/close", post(processes_close))
         .route("/basalt-key", get(basalt_key))
         .route("/console/session", post(console_session))
         .route("/language", get(language_get).put(language_put))
@@ -133,8 +134,13 @@ pub fn router(app: St) -> Router {
         .route("/tune", get(tune_get).post(tune_start))
         .route("/tune/cancel", post(tune_cancel))
         .route("/tune/tests", get(tune_tests_get).put(tune_tests_put))
+        .route("/tune/dims", put(tune_dims_put))
         .route("/tune/{id}", get(tune_one).delete(tune_delete))
         .route("/tune/{id}/apply", post(tune_apply))
+        .route(
+            "/analysis/{kind}/{id}",
+            get(analysis_get).post(analysis_ask).delete(analysis_delete),
+        )
         .route("/basalt/{*path}", any(basalt_proxy))
         .layer(middleware::from_fn_with_state(app.clone(), auth));
     Router::new()
@@ -1171,7 +1177,17 @@ fn tune_dims(app: &St, p: &Profile, index: usize) -> Vec<crate::tune::Dim> {
         crate::flags::FlagTable::load(&app.cfg.basalt_dir),
         crate::flags::engine_of(&file),
     ) {
-        (Some(table), Some(engine)) => crate::tune::dims(&table, engine, cpus),
+        (Some(table), Some(engine)) => {
+            let mut dims = crate::tune::dims(&table, engine, cpus);
+            let more = crate::tune::extras(
+                &table,
+                engine,
+                &crate::tune::Extra::load(&app.data_dir),
+                &dims,
+            );
+            dims.extend(more);
+            dims
+        }
         _ => Vec::new(),
     }
 }
@@ -1217,8 +1233,8 @@ async fn tune_get(
             let dims: Vec<Value> = tune_dims(&app, p, index)
                 .into_iter()
                 .map(|d| {
-                    let current = settings.get(d.key).or_else(|| p.engine.get(d.key)).cloned().unwrap_or(Value::Null);
-                    json!({ "key": d.key, "title": d.title, "note": d.note, "exact": d.exact, "values": d.values, "current": current })
+                    let current = settings.get(&d.key).or_else(|| p.engine.get(&d.key)).cloned().unwrap_or(Value::Null);
+                    json!({ "key": d.key, "title": d.title, "note": d.note, "exact": d.exact, "custom": d.custom, "values": d.values, "current": current })
                 })
                 .collect();
             Some(dims)
@@ -1230,12 +1246,12 @@ async fn tune_get(
         .flatten()
         .flatten()
         .filter_map(|e| serde_json::from_str::<crate::tune::Run>(&std::fs::read_to_string(e.path()).ok()?).ok())
-        .map(|r| json!({ "id": r.id, "started": r.started, "status": r.status, "profile": r.profile, "model": r.model, "trials": r.trials.len(), "starts": r.trials.len() + 1 + usize::from(r.noise_pct.is_some()) + if r.confirm.is_some() { 2 } else { 0 }, "gain_pct": r.gain_pct, "changes": r.changes.len(), "applied": r.applied }))
+        .map(|r| json!({ "id": r.id, "started": r.started, "status": r.status, "profile": r.profile, "model": r.model, "trials": r.trials.len(), "starts": if r.starts > 0 { r.starts } else { r.trials.len() + 1 + usize::from(r.noise_pct.is_some()) + if r.confirm.is_some() { 2 } else { 0 } }, "gain_pct": r.gain_pct, "changes": r.changes.len(), "applied": r.applied }))
         .collect();
     runs.sort_by_key(|r| std::cmp::Reverse(r["started"].as_u64().unwrap_or(0)));
     let current = app.tune.current.lock().unwrap().clone();
     Ok(Json(
-        json!({ "dims": dims, "current": current, "busy": app.tune.busy(), "runs": runs }),
+        json!({ "dims": dims, "extras": crate::tune::Extra::load(&app.data_dir), "current": current, "busy": app.tune.busy(), "runs": runs }),
     ))
 }
 
@@ -1269,8 +1285,16 @@ async fn tune_start(State(app): State<St>, Json(req): Json<TuneReq>) -> R<Json<V
     let index = tune_index(&profile, &req.model)?;
     let dims: Vec<crate::tune::Dim> = tune_dims(&app, &profile, index)
         .into_iter()
-        .filter(|d| req.dims.iter().any(|k| k == d.key))
+        .filter(|d| req.dims.contains(&d.key))
         .collect();
+    for d in dims.iter().filter(|d| d.custom) {
+        for v in &d.values {
+            let mut tried = profile.clone();
+            tried.models[index].settings =
+                crate::tune::with_value(&tried.models[index].settings, &d.key, v);
+            check_profile(&app, &tried)?;
+        }
+    }
     if dims.is_empty() {
         return Err(bad(tr!(
             "choose at least one setting to tune",
@@ -1306,6 +1330,16 @@ async fn tune_start(State(app): State<St>, Json(req): Json<TuneReq>) -> R<Json<V
     };
     let id = app.tune.start(app.clone(), plan, all).map_err(conflict)?;
     Ok(Json(json!({ "id": id })))
+}
+
+/// The settings the user adds to those a tuning can try.
+async fn tune_dims_put(
+    State(app): State<St>,
+    Json(list): Json<Vec<crate::tune::Extra>>,
+) -> R<Json<Value>> {
+    let list = crate::tune::Extra::checked(list).map_err(bad)?;
+    crate::tune::Extra::save(&app.data_dir, &list).map_err(|e| bad(e.to_string()))?;
+    Ok(Json(json!({ "extras": list })))
 }
 
 fn tune_tests_json(t: &crate::tune::Tests) -> Value {
@@ -1349,6 +1383,7 @@ async fn tune_one(State(app): State<St>, UrlPath(id): UrlPath<String>) -> R<Json
 async fn tune_delete(State(app): State<St>, UrlPath(id): UrlPath<String>) -> R<Json<Value>> {
     std::fs::remove_file(tune_file(&app, &id)?)
         .map_err(|_| bad(tr!("unknown tuning", "réglage inconnu")))?;
+    crate::analyze::remove(&app, "tune", &id);
     Ok(Json(json!({ "deleted": id })))
 }
 
@@ -1437,7 +1472,166 @@ async fn bench_one(State(app): State<St>, UrlPath(id): UrlPath<String>) -> R<Jso
 async fn bench_delete(State(app): State<St>, UrlPath(id): UrlPath<String>) -> R<Json<Value>> {
     std::fs::remove_file(bench_file(&app, &id)?)
         .map_err(|_| bad(tr!("unknown benchmark", "banc d'essai inconnu")))?;
+    crate::analyze::remove(&app, "bench", &id);
     Ok(Json(json!({ "deleted": id })))
+}
+
+/// The kind of result an analysis is about, and its id, checked.
+fn analysis_of(kind: &str, id: &str) -> R<()> {
+    if !matches!(kind, "tune" | "bench") || id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit())
+    {
+        return Err(bad(tr!("unexpected analysis", "analyse inattendue")));
+    }
+    Ok(())
+}
+
+/// The model Basalt has loaded now, when it answers.
+async fn loaded_model(app: &St) -> Option<String> {
+    let h = crate::bench::health(app).await?;
+    (h["loaded"].as_bool() == Some(true))
+        .then(|| h["model"].as_str().map(str::to_string))
+        .flatten()
+}
+
+/// The analysis kept for a result, and the model that would write one now.
+async fn analysis_get(
+    State(app): State<St>,
+    UrlPath((kind, id)): UrlPath<(String, String)>,
+) -> R<Json<Value>> {
+    analysis_of(&kind, &id)?;
+    Ok(Json(
+        json!({ "saved": crate::analyze::load(&app, &kind, &id), "model": loaded_model(&app).await }),
+    ))
+}
+
+async fn analysis_delete(
+    State(app): State<St>,
+    UrlPath((kind, id)): UrlPath<(String, String)>,
+) -> R<Json<Value>> {
+    analysis_of(&kind, &id)?;
+    crate::analyze::remove(&app, &kind, &id);
+    Ok(Json(json!({ "deleted": id })))
+}
+
+#[derive(Deserialize)]
+struct AnalysisAsk {
+    /// A follow-up question; empty for the analysis itself, which starts over.
+    #[serde(default)]
+    question: String,
+}
+
+/// Has the loaded model analyse a tuning or a benchmark, or answer a question about it, from facts prepared here.
+async fn analysis_ask(
+    State(app): State<St>,
+    UrlPath((kind, id)): UrlPath<(String, String)>,
+    Json(req): Json<AnalysisAsk>,
+) -> R<Json<Value>> {
+    analysis_of(&kind, &id)?;
+    if app.tune.busy() || app.bench.busy() {
+        return Err(conflict(tr!(
+            "a tuning or a benchmark is running: an analysis now would disturb its measures",
+            "un réglage ou un banc d'essai est en cours: une analyse maintenant fausserait ses mesures"
+        )));
+    }
+    let question = req.question.trim().to_string();
+    if question.len() > 4000 {
+        return Err(bad(tr!(
+            "the question is too long",
+            "la question est trop longue"
+        )));
+    }
+    let model = loaded_model(&app).await.ok_or_else(|| {
+        conflict(tr!(
+            "no model is loaded: start a profile first, the analysis is written by the model Basalt runs",
+            "aucun modèle n'est chargé: démarrer un profil d'abord, l'analyse est écrite par le modèle que Basalt fait tourner"
+        ))
+    })?;
+    let profiles = {
+        let _g = app.profiles_lock.lock().await;
+        read_profiles(&app)?
+    };
+    let live = app.sys.live().await;
+    let machine = crate::analyze::Machine {
+        gpu: live
+            .gpus
+            .first()
+            .map(|g| g.name.clone())
+            .unwrap_or_default(),
+        vram_mib: live.gpus.first().map_or(0, |g| g.mem_total_mib),
+        ram_mib: live.ram_total_mib,
+        cpus: std::thread::available_parallelism().map_or(1, |n| n.get()),
+        basalt: app
+            .sys
+            .basalt_version(&app.basalt_exe())
+            .await
+            .unwrap_or_default(),
+    };
+    let log = app.sup.log.lock().unwrap().since(0).lines;
+    let digest = if kind == "tune" {
+        let run = tune_read(&app, &id)?;
+        let mut earlier: Vec<crate::tune::Run> = std::fs::read_dir(crate::tune::dir(&app))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
+                serde_json::from_str::<crate::tune::Run>(&std::fs::read_to_string(e.path()).ok()?)
+                    .ok()
+            })
+            .filter(|r| {
+                r.id != run.id
+                    && r.model == run.model
+                    && r.started < run.started
+                    && r.baseline.is_some()
+            })
+            .collect();
+        earlier.sort_by_key(|r| std::cmp::Reverse(r.started));
+        earlier.truncate(4);
+        crate::analyze::tune_digest(&machine, &run, &earlier, &profiles, &log)
+    } else {
+        let text = std::fs::read_to_string(bench_file(&app, &id)?)
+            .map_err(|_| bad(tr!("unknown benchmark", "banc d'essai inconnu")))?;
+        let run: crate::bench::Run = serde_json::from_str(&text).map_err(failed)?;
+        crate::analyze::bench_digest(&machine, &run, &profiles, &log)
+    };
+    // A question continues the analysis kept; no question starts it over.
+    let mut saved = if question.is_empty() {
+        crate::analyze::Saved::default()
+    } else {
+        crate::analyze::load(&app, &kind, &id).ok_or_else(|| {
+            bad(tr!(
+                "ask for the analysis first",
+                "demander l'analyse d'abord"
+            ))
+        })?
+    };
+    let answer = crate::analyze::ask(
+        &app,
+        &model,
+        crate::i18n::french(),
+        &digest,
+        &saved.turns,
+        &question,
+    )
+    .await
+    .map_err(|e| ApiErr(StatusCode::BAD_GATEWAY, e))?;
+    if !question.is_empty() {
+        saved.turns.push(crate::analyze::Turn {
+            role: "user".into(),
+            content: question,
+        });
+    }
+    saved.turns.push(crate::analyze::Turn {
+        role: "assistant".into(),
+        content: answer,
+    });
+    saved.at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    saved.model = model;
+    crate::analyze::save(&app, &kind, &id, &saved).map_err(failed)?;
+    Ok(Json(
+        json!({ "saved": saved, "digest_chars": digest.len() }),
+    ))
 }
 
 /// The API key to give to the programs that talk to the model (not the control token, unless config.json has no key of its own).
@@ -1484,7 +1678,29 @@ async fn console_session(State(app): State<St>) -> R<Response> {
         .into_response())
 }
 
-/// The programs in memory, grouped by executable, the heaviest first. Read only.
+#[derive(Deserialize)]
+struct CloseReq {
+    /// The file the application runs from, as the list gives it.
+    exe: String,
+}
+
+/// Closes an application of the list, by force. Only what the list calls an application: the system's programs,
+/// the services and Basalt are refused, since the processes are looked up again by kind.
+async fn processes_close(Json(req): Json<CloseReq>) -> R<Json<Value>> {
+    let own = std::process::id();
+    let done = tokio::task::spawn_blocking(move || crate::procs::close(&req.exe, own))
+        .await
+        .map_err(failed)?;
+    if done.found == 0 {
+        return Err(bad(tr!(
+            "no application runs from this file any more (or it is not one that can be closed from here)",
+            "plus aucune application ne tourne depuis ce fichier (ou ce n'en est pas une qui se ferme d'ici)"
+        )));
+    }
+    Ok(Json(json!(done)))
+}
+
+/// The programs in memory, grouped by executable, the heaviest first.
 async fn processes() -> Json<Value> {
     let (procs, vram) = tokio::join!(
         tokio::task::spawn_blocking(crate::procs::read),

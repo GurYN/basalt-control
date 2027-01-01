@@ -3,6 +3,7 @@
 
 #[macro_use]
 mod i18n;
+mod analyze;
 mod api;
 mod bench;
 mod busy;
